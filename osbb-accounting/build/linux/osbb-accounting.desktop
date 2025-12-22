@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=osbb-accounting
+Exec=osbb-accounting
+Icon=osbb-accounting
+Categories=Development;
+Terminal=false
+Keywords=wails
+Version=1.0
+StartupNotify=false

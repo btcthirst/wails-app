@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A osbb-accounting application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/osbb-accounting %u
+Terminal=false
+Type=Application
+Icon=osbb-accounting
+Categories=Utility;
+StartupWMClass=osbb-accounting
+
+ 
