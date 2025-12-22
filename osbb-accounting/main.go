@@ -3,9 +3,11 @@ package main
 import (
 	"embed"
 	_ "embed"
-	"log"
+	"log/slog"
+	"os"
 	"osbb-accounting/internal/db"
 	"osbb-accounting/internal/domain"
+	"osbb-accounting/internal/pkg/logger"
 	"osbb-accounting/internal/repository"
 	"osbb-accounting/internal/service"
 	"time"
@@ -32,11 +34,13 @@ func init() {
 // and starts a goroutine that emits a time-based event every second. It subsequently runs the application and
 // logs any error that might occur.
 func main() {
+	logger.InitLogger("app.log")
 
 	// Initialize Database
 	database, err := db.NewDatabase("osbb.db")
 	if err != nil {
-		log.Fatal(err)
+		slog.Error("failed to initialize database", "error", err)
+		os.Exit(1)
 	}
 	defer database.Close()
 
@@ -48,7 +52,8 @@ func main() {
 	if adminUser == nil {
 		err := userRepo.CreateUser(&domain.User{Username: "admin", Password: "admin"})
 		if err != nil {
-			log.Fatal(err)
+			slog.Error("failed to create admin user", "error", err)
+			os.Exit(1)
 		}
 	}
 
@@ -102,6 +107,7 @@ func main() {
 
 	// If an error occurred while running the application, log it and exit.
 	if err != nil {
-		log.Fatal(err)
+		slog.Error("application error", "error", err)
+		os.Exit(1)
 	}
 }
