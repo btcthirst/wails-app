@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 
 	"github.com/wailsapp/wails/v2"
@@ -9,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 
 	"wails-app/internal/app"
+	"wails-app/internal/application/service"
 	"wails-app/internal/infrastructure/logger"
 	"wails-app/internal/infrastructure/persistence"
 )
@@ -37,6 +39,16 @@ func main() {
 		panic(err)
 	}
 
+	// Initialize Repositories
+	osbbRepo := persistence.NewSQLiteOSBBRepository(db)
+	apartmentRepo := persistence.NewSQLiteApartmentRepository(db)
+	ownerRepo := persistence.NewSQLiteOwnerRepository(db)
+	userRepo := persistence.NewSQLiteUserRepository(db)
+
+	// Initialize Services
+	dashboardService := service.NewDashboardService(log, osbbRepo, apartmentRepo, ownerRepo, userRepo)
+	importService := service.NewImportService(log)
+
 	// Create an instance of the app structure
 	application := app.NewApp()
 
@@ -49,12 +61,18 @@ func main() {
 			Assets: assets,
 		},
 		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 255},
-		OnStartup:        application.Startup,
+		OnStartup: func(ctx context.Context) {
+			application.Startup(ctx)
+			dashboardService.Startup(ctx)
+			importService.Startup(ctx)
+		},
 		Linux: &linux.Options{
 			WebviewGpuPolicy: linux.WebviewGpuPolicyNever,
 		},
 		Bind: []interface{}{
 			application,
+			dashboardService,
+			importService,
 		},
 	})
 
