@@ -1,18 +1,32 @@
 <script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
+import { ref } from 'vue'
+import Login from './components/Login.vue'
+import Register from './components/Register.vue'
+
+const isLoggedIn = ref(false)
+const showRegister = ref(false)
+
+function onLoginSuccess(token: string) {
+  console.log('Logged in with token:', token)
+  isLoggedIn.value = true
+}
+
+function onRegisterSuccess(token: string) {
+  console.log('Registered with token:', token)
+  isLoggedIn.value = true
+}
 </script>
 
 <template>
   <div class="container">
-    <div>
-      <a data-wml-openURL="https://wails.io">
-        <img src="/wails.png" class="logo" alt="Wails logo"/>
-      </a>
-      <a data-wml-openURL="https://vuejs.org/">
-        <img src="/vue.svg" class="logo vue" alt="Vue logo"/>
-      </a>
+    <div v-if="!isLoggedIn">
+      <Register v-if="showRegister" @register-success="onRegisterSuccess" @go-to-login="showRegister = false" />
+      <Login v-else @login-success="onLoginSuccess" @go-to-register="showRegister = true" />
     </div>
-    <HelloWorld msg="Wails + Vue" />
+    <div v-else class="dashboard">
+      <h1>Dashboard</h1>
+      <p>Welcome to OSBB Accounting!</p>
+    </div>
   </div>
 </template>
 

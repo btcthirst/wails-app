@@ -4,6 +4,10 @@ import (
 	"embed"
 	_ "embed"
 	"log"
+	"osbb-accounting/internal/db"
+	"osbb-accounting/internal/domain"
+	"osbb-accounting/internal/repository"
+	"osbb-accounting/internal/service"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -29,6 +33,25 @@ func init() {
 // logs any error that might occur.
 func main() {
 
+	// Initialize Database
+	database, err := db.NewDatabase("osbb.db")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer database.Close()
+
+	// Initialize Repositories
+	userRepo := repository.NewUserRepository(database)
+
+	// Seed Admin User if not exists
+	adminUser, _ := userRepo.GetUserByUsername("admin")
+	if adminUser == nil {
+		err := userRepo.CreateUser(&domain.User{Username: "admin", Password: "admin"})
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+
 	// Create a new Wails application by providing the necessary options.
 	// Variables 'Name' and 'Description' are for application metadata.
 	// 'Assets' configures the asset server with the 'FS' variable pointing to the frontend files.
@@ -38,7 +61,7 @@ func main() {
 		Name:        "osbb-accounting",
 		Description: "A demo of using raw HTML & CSS",
 		Services: []application.Service{
-			application.NewService(&GreetService{}),
+			application.NewService(service.NewAuthService(userRepo)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -75,7 +98,7 @@ func main() {
 	}()
 
 	// Run the application. This blocks until the application has been exited.
-	err := app.Run()
+	err = app.Run()
 
 	// If an error occurred while running the application, log it and exit.
 	if err != nil {
