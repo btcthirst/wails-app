@@ -7,5 +7,6 @@ export {
 };
 
 export {
+    FileRow,
     ImportedFile
 } from "./models.js";

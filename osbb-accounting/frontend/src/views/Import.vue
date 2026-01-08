@@ -15,7 +15,8 @@
             <th>ID</th>
             <th>Назва</th>
             <th>Дата</th>
-            <th>Шлях</th>
+            <th>Статус</th>
+            <th>Дії</th>
           </tr>
         </thead>
         <tbody>
@@ -23,7 +24,19 @@
             <td>{{ item.id }}</td>
             <td>{{ item.name }}</td>
             <td>{{ item.date }}</td>
-            <td class="path-cell">{{ item.path }}</td>
+            <td>
+              <span :class="['status-badge', item.processed ? 'status-processed' : 'status-pending']">
+                {{ item.processed ? 'Оброблено' : 'Очікує' }}
+              </span>
+            </td>
+            <td class="actions-cell">
+              <button v-if="!item.processed" @click="handleProcess(item.id)" class="btn-action" :disabled="processingId === item.id">
+                {{ processingId === item.id ? 'Обробка...' : 'Обробити' }}
+              </button>
+              <button v-else @click="handleEdit(item.id)" class="btn-action">
+                Редагувати
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -36,11 +49,14 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { GetImports, ImportFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/importservice';
+import { useRouter } from 'vue-router';
+import { GetImports, ImportFile, ProcessFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/importservice';
 import { ImportedFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/models';
 
+const router = useRouter();
 const imports = ref<ImportedFile[]>([]);
 const loading = ref(false);
+const processingId = ref<number | null>(null);
 
 const fetchImports = async () => {
   try {
@@ -63,6 +79,23 @@ const handleImport = async () => {
   } finally {
     loading.value = false;
   }
+};
+
+const handleProcess = async (id: number) => {
+  processingId.value = id;
+  try {
+    await ProcessFile(id);
+    await fetchImports();
+  } catch (error) {
+    console.error('Failed to process file:', error);
+    alert('Помилка при обробці файлу: ' + error);
+  } finally {
+    processingId.value = null;
+  }
+};
+
+const handleEdit = (id: number) => {
+  router.push({ name: 'FileEditor', params: { id: id.toString() } });
 };
 
 onMounted(() => {
@@ -89,6 +122,7 @@ h1 {
   margin: 0;
   background: linear-gradient(to right, #60a5fa, #a78bfa);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -112,6 +146,27 @@ h1 {
 
 .btn-primary:disabled {
   opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-action {
+  background: rgba(59, 130, 246, 0.1);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-action:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.btn-action:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -148,10 +203,27 @@ tr:hover {
   background: rgba(255, 255, 255, 0.02);
 }
 
-.path-cell {
-  font-family: monospace;
-  font-size: 0.875rem;
-  color: #94a3b8;
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.status-pending {
+  background: rgba(245, 158, 11, 0.1);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.status-processed {
+  background: rgba(16, 185, 129, 0.1);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.actions-cell {
+  text-align: right;
 }
 
 .empty-state {

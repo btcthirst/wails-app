@@ -6,8 +6,8 @@ import (
 	"log"
 	"time"
 
+	"github.com/btcthirst/osbb-accounting/internal/db"
 	"github.com/btcthirst/osbb-accounting/internal/services"
-
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -30,6 +30,10 @@ func init() {
 // and starts a goroutine that emits a time-based event every second. It subsequently runs the application and
 // logs any error that might occur.
 func main() {
+	if err := db.InitDB("osbb.db"); err != nil {
+		log.Fatal(err)
+	}
+
 	importService := services.NewImportService(nil)
 
 	// Create a new Wails application by providing the necessary options.

@@ -5,11 +5,53 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+export class FileRow {
+    "id": number;
+    "file_id": number;
+    "sheet_name": string;
+    "row_index": number;
+    "data": { [_: string]: string };
+
+    /** Creates a new FileRow instance. */
+    constructor($$source: Partial<FileRow> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = 0;
+        }
+        if (!("file_id" in $$source)) {
+            this["file_id"] = 0;
+        }
+        if (!("sheet_name" in $$source)) {
+            this["sheet_name"] = "";
+        }
+        if (!("row_index" in $$source)) {
+            this["row_index"] = 0;
+        }
+        if (!("data" in $$source)) {
+            this["data"] = {};
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileRow instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileRow {
+        const $$createField4_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("data" in $$parsedSource) {
+            $$parsedSource["data"] = $$createField4_0($$parsedSource["data"]);
+        }
+        return new FileRow($$parsedSource as Partial<FileRow>);
+    }
+}
+
 export class ImportedFile {
     "id": number;
     "name": string;
     "date": string;
     "path": string;
+    "processed": boolean;
 
     /** Creates a new ImportedFile instance. */
     constructor($$source: Partial<ImportedFile> = {}) {
@@ -25,6 +67,9 @@ export class ImportedFile {
         if (!("path" in $$source)) {
             this["path"] = "";
         }
+        if (!("processed" in $$source)) {
+            this["processed"] = false;
+        }
 
         Object.assign(this, $$source);
     }
@@ -37,3 +82,6 @@ export class ImportedFile {
         return new ImportedFile($$parsedSource as Partial<ImportedFile>);
     }
 }
+
+// Private type creation functions
+const $$createType0 = $Create.Map($Create.Any, $Create.Any);

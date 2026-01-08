@@ -3,6 +3,7 @@ import Home from '../views/Home.vue'
 import Settings from '../views/Settings.vue'
 import About from '../views/About.vue'
 import Import from '../views/Import.vue'
+import FileEditor from '../views/FileEditor.vue'
 
 const routes = [
     {
@@ -24,6 +25,11 @@ const routes = [
         path: '/import',
         name: 'Import',
         component: Import
+    },
+    {
+        path: '/edit/:id',
+        name: 'FileEditor',
+        component: FileEditor
     }
 ]
 

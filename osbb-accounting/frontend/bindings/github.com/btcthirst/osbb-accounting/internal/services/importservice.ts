@@ -13,23 +13,39 @@ import * as application$0 from "../../../../wailsapp/wails/v3/pkg/application/mo
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function GetFileRows(fileID: number): $CancellablePromise<$models.FileRow[]> {
+    return $Call.ByID(4085950048, fileID).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
 export function GetImports(): $CancellablePromise<$models.ImportedFile[]> {
     return $Call.ByID(2568757995).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
 export function ImportFile(): $CancellablePromise<$models.ImportedFile | null> {
     return $Call.ByID(3405770558).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType4($result);
     });
+}
+
+export function ProcessFile(fileID: number): $CancellablePromise<void> {
+    return $Call.ByID(3257412760, fileID);
 }
 
 export function SetApp(app: application$0.App | null): $CancellablePromise<void> {
     return $Call.ByID(832221458, app);
 }
 
+export function UpdateRow(rowID: number, data: { [_: string]: string }): $CancellablePromise<void> {
+    return $Call.ByID(4115521524, rowID, data);
+}
+
 // Private type creation functions
-const $$createType0 = $models.ImportedFile.createFrom;
+const $$createType0 = $models.FileRow.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $Create.Nullable($$createType0);
+const $$createType2 = $models.ImportedFile.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = $Create.Nullable($$createType2);
