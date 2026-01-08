@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // Wails uses Go's `embed` package to embed the frontend files into the binary.
@@ -50,7 +51,8 @@ func main() {
 	// Seed Admin User if not exists
 	adminUser, _ := userRepo.GetUserByUsername("admin")
 	if adminUser == nil {
-		err := userRepo.CreateUser(&domain.User{Username: "admin", Password: "admin"})
+		hashedPassword, _ := bcrypt.GenerateFromPassword([]byte("admin"), bcrypt.DefaultCost)
+		err := userRepo.CreateUser(&domain.User{Username: "admin", Password: string(hashedPassword)})
 		if err != nil {
 			slog.Error("failed to create admin user", "error", err)
 			os.Exit(1)
@@ -82,7 +84,7 @@ func main() {
 	// 'BackgroundColour' is the background colour of the window.
 	// 'URL' is the URL that will be loaded into the webview.
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Window 1",
+		Title: "OSBB Accounting",
 		Mac: application.MacWindow{
 			InvisibleTitleBarHeight: 50,
 			Backdrop:                application.MacBackdropTranslucent,

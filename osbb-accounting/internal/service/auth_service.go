@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"osbb-accounting/internal/domain"
 	"osbb-accounting/internal/repository"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type AuthService struct {
@@ -26,7 +28,7 @@ func (s *AuthService) Login(username, password string) string {
 		return ""
 	}
 
-	if user.Password == password {
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err == nil {
 		token := generateToken()
 		s.sessions[token] = username
 		return token
@@ -40,9 +42,14 @@ func (s *AuthService) Register(username, password string) (string, error) {
 		return "", fmt.Errorf("user already exists")
 	}
 
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", fmt.Errorf("failed to hash password: %w", err)
+	}
+
 	newUser := &domain.User{
 		Username: username,
-		Password: password,
+		Password: string(hashedPassword),
 	}
 
 	if err := s.userRepo.CreateUser(newUser); err != nil {
