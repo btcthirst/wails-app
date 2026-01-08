@@ -10,7 +10,8 @@
     },
     "settings": {
         "title": "Settings",
-        "description": "Application settings will be here."
+        "description": "Application settings will be here.",
+        "language": "Language"
     },
     "about": {
         "title": "About",
