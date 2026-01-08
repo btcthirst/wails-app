@@ -1,0 +1,23 @@
+{
+    "nav": {
+        "home": "Home",
+        "settings": "Settings",
+        "about": "About"
+    },
+    "home": {
+        "title": "Home",
+        "welcome": "Welcome to OSBB Accounting!"
+    },
+    "settings": {
+        "title": "Settings",
+        "description": "Application settings will be here."
+    },
+    "about": {
+        "title": "About",
+        "version": "OSBB Accounting v0.0.1",
+        "description": "Developed with Wails + Vue 3."
+    },
+    "app": {
+        "name": "OSBB"
+    }
+}

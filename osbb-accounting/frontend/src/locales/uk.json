@@ -1,0 +1,23 @@
+{
+    "nav": {
+        "home": "Головна",
+        "settings": "Налаштування",
+        "about": "Про програму"
+    },
+    "home": {
+        "title": "Головна",
+        "welcome": "Ласкаво просимо до OSBB Accounting!"
+    },
+    "settings": {
+        "title": "Налаштування",
+        "description": "Тут будуть налаштування застосунку."
+    },
+    "about": {
+        "title": "Про програму",
+        "version": "OSBB Accounting v0.0.1",
+        "description": "Розроблено за допомогою Wails + Vue 3."
+    },
+    "app": {
+        "name": "OSBB"
+    }
+}
