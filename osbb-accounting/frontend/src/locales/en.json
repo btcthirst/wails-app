@@ -2,7 +2,8 @@
     "nav": {
         "home": "Home",
         "settings": "Settings",
-        "about": "About"
+        "about": "About",
+        "import": "Import"
     },
     "home": {
         "title": "Home",

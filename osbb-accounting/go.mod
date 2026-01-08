@@ -1,4 +1,4 @@
-module changeme
+module github.com/btcthirst/osbb-accounting
 
 go 1.24.0
 

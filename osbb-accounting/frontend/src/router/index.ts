@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 import Settings from '../views/Settings.vue'
 import About from '../views/About.vue'
+import Import from '../views/Import.vue'
 
 const routes = [
     {
@@ -18,6 +19,11 @@ const routes = [
         path: '/about',
         name: 'About',
         component: About
+    },
+    {
+        path: '/import',
+        name: 'Import',
+        component: Import
     }
 ]
 

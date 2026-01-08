@@ -12,6 +12,9 @@ import { RouterLink } from 'vue-router'
         <RouterLink to="/" active-class="active">{{ $t('nav.home') }}</RouterLink>
       </li>
       <li>
+        <RouterLink to="/import" active-class="active">{{ $t('nav.import') }}</RouterLink>
+      </li>
+      <li>
         <RouterLink to="/settings" active-class="active">{{ $t('nav.settings') }}</RouterLink>
       </li>
       <li>
