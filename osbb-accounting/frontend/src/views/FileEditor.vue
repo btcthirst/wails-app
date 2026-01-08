@@ -13,15 +13,26 @@
     </header>
 
     <div class="editor-content">
+      <div v-if="sheets.length > 1" class="tab-bar">
+        <button 
+          v-for="sheet in sheets" 
+          :key="sheet"
+          @click="currentSheet = sheet"
+          :class="['tab-btn', { active: currentSheet === sheet }]"
+        >
+          {{ sheet }}
+        </button>
+      </div>
+
       <div class="table-wrapper">
-        <table v-if="rows.length > 0">
+        <table v-if="filteredRows.length > 0">
           <thead>
             <tr>
               <th v-for="header in headers" :key="header">{{ header }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in rows" :key="row.id">
+            <tr v-for="row in filteredRows" :key="row.id">
               <td v-for="header in headers" :key="header">
                 <input 
                   type="text" 
@@ -45,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { GetFileRows, UpdateRow, GetImports } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/importservice';
 import { FileRow } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/models';
@@ -59,13 +70,31 @@ const fileName = ref('');
 const loading = ref(true);
 const saving = ref(false);
 const dirtyRows = ref(new Set<number>());
+const currentSheet = ref('');
+
+const sheets = computed(() => {
+  const uniqueSheets = [...new Set(rows.value.map(r => r.sheet_name))];
+  return uniqueSheets;
+});
+
+const filteredRows = computed(() => {
+  if (!currentSheet.value) return rows.value;
+  return rows.value.filter(r => r.sheet_name === currentSheet.value);
+});
 
 const headers = computed(() => {
-  if (rows.value.length === 0) return [];
-  return Object.keys(rows.value[0].data);
+  if (filteredRows.value.length === 0) return [];
+  return Object.keys(filteredRows.value[0].data);
 });
 
 const isDirty = computed(() => dirtyRows.value.size > 0);
+
+// Set initial sheet when rows are loaded
+watch(sheets, (newSheets) => {
+  if (newSheets.length > 0 && !currentSheet.value) {
+    currentSheet.value = newSheets[0];
+  }
+});
 
 const fetchData = async () => {
   loading.value = true;
@@ -138,16 +167,19 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.5rem 2rem;
+  padding: 1rem 2rem;
   background: rgba(30, 41, 59, 0.5);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+  min-height: 4rem;
 }
 
 .header-left {
   display: flex;
   align-items: center;
   gap: 1.5rem;
+  flex: 1;
 }
 
 .btn-back {
@@ -158,6 +190,11 @@ onMounted(() => {
   border-radius: 0.375rem;
   cursor: pointer;
   transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 0.875rem;
 }
 
 .btn-back:hover {
@@ -174,6 +211,9 @@ h1 {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .btn-primary {
@@ -185,6 +225,8 @@ h1 {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -200,7 +242,51 @@ h1 {
 .editor-content {
   flex: 1;
   overflow: hidden;
-  padding: 2rem;
+  padding: 1.5rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tab-bar {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.375rem;
+  background: rgba(30, 41, 59, 0.5);
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none; /* Firefox */
+}
+
+.tab-bar::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
+.tab-btn {
+  background: transparent;
+  color: #94a3b8;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.tab-btn:hover {
+  color: white;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tab-btn.active {
+  background: #3b82f6;
+  color: white;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
 .table-wrapper {
