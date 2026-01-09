@@ -7,8 +7,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/btcthirst/osbb-accounting/internal/db"
-	"github.com/btcthirst/osbb-accounting/internal/services"
+	"github.com/btcthirst/osbb-accounting/internal/repository"
+	"github.com/btcthirst/osbb-accounting/internal/service"
+	"github.com/btcthirst/osbb-accounting/internal/storage"
 	"github.com/btcthirst/osbb-accounting/pkg/logger"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -35,12 +36,14 @@ func main() {
 	logger.Init(slog.LevelDebug)
 	slog.Info("Starting application")
 
-	if err := db.InitDB("osbb.db"); err != nil {
+	dbInstance, err := storage.NewSQLiteStorage("osbb.db")
+	if err != nil {
 		slog.Error("Failed to initialize database", "error", err)
 		os.Exit(1)
 	}
 
-	importService := services.NewImportService(nil)
+	fileRepo := repository.NewSQLiteFileRepository(dbInstance)
+	importService := service.NewImportService(nil, fileRepo)
 
 	// Create a new Wails application by providing the necessary options.
 	app := application.New(application.Options{
@@ -86,7 +89,7 @@ func main() {
 	}()
 
 	// Run the application. This blocks until the application has been exited.
-	err := app.Run()
+	err = app.Run()
 
 	// If an error occurred while running the application, log it and exit.
 	if err != nil {

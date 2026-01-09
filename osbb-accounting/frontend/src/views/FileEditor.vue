@@ -51,9 +51,10 @@ import { ref, computed, onMounted, watch, h } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { 
   NSpace, NPageHeader, NButton, NCard, NTabs, NTabPane, 
-  NDataTable, NInput, NSpin, NEmpty, useMessage, useDialog 
+  NDataTable, NSpin, NEmpty, useMessage, useDialog 
 } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
+import EditableCell from '../components/EditableCell.vue';
 import { 
   GetFileSheets, GetSheetRows, UpdateRow, GetImports 
 } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/importservice';
@@ -133,46 +134,7 @@ const columns = computed<DataTableColumns<FileRow>>(() => {
   return cols;
 });
 
-// Lightweight component for cell editing
-const EditableCell = {
-  props: ['value'],
-  emits: ['updateValue'],
-  setup(props: any, { emit }: any) {
-    const isEditing = ref(false);
-    const inputRef = ref<any>(null);
-
-    const handleBlur = () => {
-      isEditing.value = false;
-    };
-
-    const handleClick = () => {
-      isEditing.value = true;
-      setTimeout(() => {
-        inputRef.value?.focus();
-      }, 0);
-    };
-
-    return () => {
-      if (isEditing.value) {
-        return h(NInput, {
-          ref: inputRef,
-          value: props.value,
-          size: 'small',
-          onUpdateValue: (v: string) => emit('updateValue', v),
-          onBlur: handleBlur,
-          onKeyup: (e: KeyboardEvent) => {
-            if (e.key === 'Enter') handleBlur();
-          }
-        });
-      }
-      return h('div', {
-        class: 'cell-text',
-        onClick: handleClick,
-        style: { minHeight: '24px', width: '100%', cursor: 'text' }
-      }, props.value || ' ');
-    };
-  }
-};
+// markDirty function should be defined before use or ensure it's accessible
 
 const isDirty = computed(() => dirtyRows.value.size > 0);
 
@@ -335,19 +297,6 @@ onMounted(() => {
 .row-index-cell {
   color: #94a3b8;
   font-weight: 700;
-}
-
-.cell-text {
-  padding: 4px 8px;
-  border-radius: 4px;
-  transition: background 0.2s;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cell-text:hover {
-  background: rgba(255, 255, 255, 0.05);
 }
 
 :deep(.n-data-table-td) {
