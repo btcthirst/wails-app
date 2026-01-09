@@ -135,17 +135,10 @@ func (s *ImportService) ProcessFile(fileID int64) error {
 			continue
 		}
 
-		if len(rows) == 0 {
-			continue
-		}
-
-		headers := rows[0]
-		for i := 1; i < len(rows); i++ {
+		for i, row := range rows {
 			rowData := make(map[string]string)
-			for j, cell := range rows[i] {
-				if j < len(headers) {
-					rowData[headers[j]] = cell
-				}
+			for j, cell := range row {
+				rowData[fmt.Sprintf("%d", j)] = cell
 			}
 
 			jsonData, err := json.Marshal(rowData)
@@ -173,6 +166,46 @@ func (s *ImportService) ProcessFile(fileID int64) error {
 
 func (s *ImportService) GetFileRows(fileID int64) ([]FileRow, error) {
 	rows, err := db.DB.Query("SELECT id, file_id, sheet_name, row_index, data FROM file_rows WHERE file_id = ? ORDER BY row_index ASC", fileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var fileRows []FileRow
+	for rows.Next() {
+		var r FileRow
+		var jsonData string
+		if err := rows.Scan(&r.ID, &r.FileID, &r.SheetName, &r.RowIndex, &jsonData); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(jsonData), &r.Data); err != nil {
+			return nil, err
+		}
+		fileRows = append(fileRows, r)
+	}
+	return fileRows, nil
+}
+
+func (s *ImportService) GetFileSheets(fileID int64) ([]string, error) {
+	rows, err := db.DB.Query("SELECT DISTINCT sheet_name FROM file_rows WHERE file_id = ? ORDER BY id", fileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var sheets []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		sheets = append(sheets, name)
+	}
+	return sheets, nil
+}
+
+func (s *ImportService) GetSheetRows(fileID int64, sheetName string) ([]FileRow, error) {
+	rows, err := db.DB.Query("SELECT id, file_id, sheet_name, row_index, data FROM file_rows WHERE file_id = ? AND sheet_name = ? ORDER BY row_index", fileID, sheetName)
 	if err != nil {
 		return nil, err
 	}

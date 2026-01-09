@@ -19,15 +19,27 @@ export function GetFileRows(fileID: number): $CancellablePromise<$models.FileRow
     });
 }
 
+export function GetFileSheets(fileID: number): $CancellablePromise<string[]> {
+    return $Call.ByID(2875766281, fileID).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
 export function GetImports(): $CancellablePromise<$models.ImportedFile[]> {
     return $Call.ByID(2568757995).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
+    });
+}
+
+export function GetSheetRows(fileID: number, sheetName: string): $CancellablePromise<$models.FileRow[]> {
+    return $Call.ByID(4062036171, fileID, sheetName).then(($result: any) => {
+        return $$createType1($result);
     });
 }
 
 export function ImportFile(): $CancellablePromise<$models.ImportedFile | null> {
     return $Call.ByID(3405770558).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -46,6 +58,7 @@ export function UpdateRow(rowID: number, data: { [_: string]: string }): $Cancel
 // Private type creation functions
 const $$createType0 = $models.FileRow.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $models.ImportedFile.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = $Create.Nullable($$createType2);
+const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = $models.ImportedFile.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = $Create.Nullable($$createType3);

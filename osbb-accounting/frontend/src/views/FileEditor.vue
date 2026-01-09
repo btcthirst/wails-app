@@ -1,116 +1,242 @@
 <template>
-  <div class="editor-container">
-    <header class="page-header">
-      <div class="header-left">
-        <button @click="goBack" class="btn-back">← Назад</button>
-        <h1>Редагування: {{ fileName }}</h1>
-      </div>
-      <div class="header-right">
-        <button @click="saveChanges" class="btn-primary" :disabled="saving || !isDirty">
-          {{ saving ? 'Збереження...' : 'Зберегти зміни' }}
-        </button>
-      </div>
-    </header>
+  <n-space vertical size="large" class="editor-container">
+    <n-page-header @back="goBack">
+      <template #title>
+        <span class="header-title">Редагування: {{ fileName }}</span>
+      </template>
+      <template #extra>
+        <n-button type="primary" :loading="saving" :disabled="!isDirty" @click="saveChanges">
+          Зберегти зміни
+        </n-button>
+      </template>
+    </n-page-header>
 
-    <div class="editor-content">
-      <div v-if="sheets.length > 1" class="tab-bar">
-        <button 
-          v-for="sheet in sheets" 
-          :key="sheet"
-          @click="currentSheet = sheet"
-          :class="['tab-btn', { active: currentSheet === sheet }]"
-        >
-          {{ sheet }}
-        </button>
+    <n-card :bordered="false" class="editor-card">
+      <n-tabs 
+        v-if="sheets.length > 0" 
+        type="card" 
+        v-model:value="currentSheet" 
+        animated
+        @before-leave="handleBeforeLeave"
+      >
+        <n-tab-pane v-for="sheet in sheets" :key="sheet" :name="sheet" :tab="sheet">
+          <div class="table-wrapper">
+            <n-data-table
+              remote
+              virtual-scroll
+              :columns="columns"
+              :data="rows"
+              :loading="loadingSheet"
+              :bordered="false"
+              :single-line="false"
+              :max-height="'calc(100vh - 320px)'"
+              :row-key="(row: FileRow) => row.id"
+            />
+          </div>
+        </n-tab-pane>
+      </n-tabs>
+      <div v-else-if="loading" class="loading-state">
+        <n-spin size="large" />
+        <p>Завантаження списку листів...</p>
       </div>
-
-      <div class="table-wrapper">
-        <table v-if="filteredRows.length > 0">
-          <thead>
-            <tr>
-              <th v-for="header in headers" :key="header">{{ header }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in filteredRows" :key="row.id">
-              <td v-for="header in headers" :key="header">
-                <input 
-                  type="text" 
-                  v-model="row.data[header]" 
-                  @input="markDirty(row)"
-                  class="cell-input"
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div v-else-if="loading" class="loading-state">
-          Завантаження даних...
-        </div>
-        <div v-else class="empty-state">
-          Дані не знайдені.
-        </div>
+      <div v-else class="empty-state">
+        <n-empty description="Дані не знайдені" />
       </div>
-    </div>
-  </div>
+    </n-card>
+  </n-space>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch, h } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { GetFileRows, UpdateRow, GetImports } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/importservice';
+import { 
+  NSpace, NPageHeader, NButton, NCard, NTabs, NTabPane, 
+  NDataTable, NInput, NSpin, NEmpty, useMessage, useDialog 
+} from 'naive-ui';
+import type { DataTableColumns } from 'naive-ui';
+import { 
+  GetFileSheets, GetSheetRows, UpdateRow, GetImports 
+} from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/importservice';
 import { FileRow } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/models';
 
 const route = useRoute();
 const router = useRouter();
+const message = useMessage();
+const dialog = useDialog();
 const fileId = parseInt(route.params.id as string);
 
+const sheets = ref<string[]>([]);
 const rows = ref<FileRow[]>([]);
 const fileName = ref('');
 const loading = ref(true);
+const loadingSheet = ref(false);
 const saving = ref(false);
 const dirtyRows = ref(new Set<number>());
 const currentSheet = ref('');
 
-const sheets = computed(() => {
-  const uniqueSheets = [...new Set(rows.value.map(r => r.sheet_name))];
-  return uniqueSheets;
+// Helper to convert index to Excel column letter
+const getColumnLetter = (index: number): string => {
+  let letter = '';
+  while (index >= 0) {
+    letter = String.fromCharCode((index % 26) + 65) + letter;
+    index = Math.floor(index / 26) - 1;
+  }
+  return letter;
+};
+
+const maxCols = computed(() => {
+  if (rows.value.length === 0) return 0;
+  let max = 0;
+  rows.value.forEach(row => {
+    const keys = Object.keys(row.data);
+    const indices = keys.map(Number).filter(n => !isNaN(n));
+    if (indices.length > 0) {
+      const rowMax = Math.max(...indices) + 1;
+      if (rowMax > max) max = rowMax;
+    } else if (keys.length > max) {
+      max = keys.length;
+    }
+  });
+  return max;
 });
 
-const filteredRows = computed(() => {
-  if (!currentSheet.value) return rows.value;
-  return rows.value.filter(r => r.sheet_name === currentSheet.value);
+const columns = computed<DataTableColumns<FileRow>>(() => {
+  const cols: DataTableColumns<FileRow> = [
+    {
+      title: '#',
+      key: 'row_index',
+      width: 60,
+      fixed: 'left',
+      align: 'center',
+      render: (row) => h('span', { class: 'row-index-cell' }, row.row_index + 1)
+    }
+  ];
+
+  for (let i = 0; i < maxCols.value; i++) {
+    const colKey = i.toString();
+    cols.push({
+      title: getColumnLetter(i),
+      key: `data.${colKey}`,
+      width: 150,
+      render(row) {
+        return h(EditableCell, {
+          value: row.data[colKey] || '',
+          onUpdateValue: (v: string) => {
+            row.data[colKey] = v;
+            markDirty(row);
+          }
+        });
+      }
+    });
+  }
+
+  return cols;
 });
 
-const headers = computed(() => {
-  if (filteredRows.value.length === 0) return [];
-  return Object.keys(filteredRows.value[0].data);
-});
+// Lightweight component for cell editing
+const EditableCell = {
+  props: ['value'],
+  emits: ['updateValue'],
+  setup(props: any, { emit }: any) {
+    const isEditing = ref(false);
+    const inputRef = ref<any>(null);
+
+    const handleBlur = () => {
+      isEditing.value = false;
+    };
+
+    const handleClick = () => {
+      isEditing.value = true;
+      setTimeout(() => {
+        inputRef.value?.focus();
+      }, 0);
+    };
+
+    return () => {
+      if (isEditing.value) {
+        return h(NInput, {
+          ref: inputRef,
+          value: props.value,
+          size: 'small',
+          onUpdateValue: (v: string) => emit('updateValue', v),
+          onBlur: handleBlur,
+          onKeyup: (e: KeyboardEvent) => {
+            if (e.key === 'Enter') handleBlur();
+          }
+        });
+      }
+      return h('div', {
+        class: 'cell-text',
+        onClick: handleClick,
+        style: { minHeight: '24px', width: '100%', cursor: 'text' }
+      }, props.value || ' ');
+    };
+  }
+};
 
 const isDirty = computed(() => dirtyRows.value.size > 0);
 
-// Set initial sheet when rows are loaded
-watch(sheets, (newSheets) => {
-  if (newSheets.length > 0 && !currentSheet.value) {
-    currentSheet.value = newSheets[0];
+const fetchSheetData = async (sheetName: string) => {
+  if (!sheetName) return;
+  loadingSheet.value = true;
+  try {
+    const data = await GetSheetRows(fileId, sheetName);
+    rows.value = data || [];
+    dirtyRows.value.clear();
+  } catch (error) {
+    console.error('Failed to fetch sheet data:', error);
+    message.error('Не вдалося завантажити дані листа');
+  } finally {
+    loadingSheet.value = false;
   }
+};
+
+watch(currentSheet, (newSheet) => {
+  fetchSheetData(newSheet);
 });
+
+const handleBeforeLeave = (name: string) => {
+  if (isDirty.value) {
+    return new Promise<boolean>((resolve) => {
+      dialog.warning({
+        title: 'Незбережені зміни',
+        content: 'Ви маєте незбережені зміни на цьому листі. Зберегти їх перед переходом?',
+        positiveText: 'Зберегти',
+        negativeText: 'Скасувати зміни',
+        maskClosable: false,
+        onPositiveClick: async () => {
+          const success = await saveChanges();
+          resolve(success);
+        },
+        onNegativeClick: () => {
+          resolve(true);
+        }
+      });
+    });
+  }
+  return true;
+};
 
 const fetchData = async () => {
   loading.value = true;
   try {
-    const [fileRows, imports] = await Promise.all([
-      GetFileRows(fileId),
+    const [sheetNames, imports] = await Promise.all([
+      GetFileSheets(fileId),
       GetImports()
     ]);
-    rows.value = fileRows || [];
+    sheets.value = sheetNames || [];
     
     const currentFile = imports?.find(f => f.id === fileId);
     if (currentFile) {
       fileName.value = currentFile.name;
     }
+
+    if (sheets.value.length > 0) {
+      currentSheet.value = sheets.value[0];
+    }
   } catch (error) {
     console.error('Failed to fetch data:', error);
+    message.error('Не вдалося завантажити список листів');
   } finally {
     loading.value = false;
   }
@@ -120,7 +246,7 @@ const markDirty = (row: FileRow) => {
   dirtyRows.value.add(row.id);
 };
 
-const saveChanges = async () => {
+const saveChanges = async (): Promise<boolean> => {
   saving.value = true;
   try {
     const updates = Array.from(dirtyRows.value).map(id => {
@@ -133,20 +259,31 @@ const saveChanges = async () => {
     
     await Promise.all(updates);
     dirtyRows.value.clear();
-    alert('Зміни збережено успішно!');
+    message.success('Зміни збережено успішно');
+    return true;
   } catch (error) {
     console.error('Failed to save changes:', error);
-    alert('Помилка при збереженні: ' + error);
+    message.error('Помилка при збереженні: ' + error);
+    return false;
   } finally {
     saving.value = false;
   }
 };
 
 const goBack = () => {
-  if (isDirty.value && !confirm('Є незбережені зміни. Ви впевнені, що хочете вийти?')) {
-    return;
+  if (isDirty.value) {
+    dialog.warning({
+      title: 'Незбережені зміни',
+      content: 'Є незбережені зміни. Ви впевнені, що хочете вийти?',
+      positiveText: 'Так',
+      negativeText: 'Ні',
+      onPositiveClick: () => {
+        router.push({ name: 'Import' });
+      }
+    });
+  } else {
+    router.push({ name: 'Import' });
   }
-  router.push({ name: 'Import' });
 };
 
 onMounted(() => {
@@ -156,191 +293,70 @@ onMounted(() => {
 
 <style scoped>
 .editor-container {
+  padding: 2rem;
+  height: 100vh;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  color: #e2e8f0;
-  background: #0f172a;
+  box-sizing: border-box;
 }
 
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem 2rem;
-  background: rgba(30, 41, 59, 0.5);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  flex-shrink: 0;
-  min-height: 4rem;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
+.editor-card {
   flex: 1;
-}
-
-.btn-back {
-  background: transparent;
-  color: #94a3b8;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  padding: 0.5rem 1rem;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  transition: all 0.2s;
+  background: rgba(30, 41, 59, 0.7);
+  backdrop-filter: blur(10px);
+  border-radius: 1rem;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  font-size: 0.875rem;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.btn-back:hover {
-  color: white;
-  border-color: white;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-h1 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin: 0;
+.header-title {
   background: linear-gradient(to right, #60a5fa, #a78bfa);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.btn-primary {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  color: white;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.5rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.btn-primary:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.1);
-}
-
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.editor-content {
-  flex: 1;
-  overflow: hidden;
-  padding: 1.5rem 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.tab-bar {
-  display: flex;
-  gap: 0.25rem;
-  padding: 0.375rem;
-  background: rgba(30, 41, 59, 0.5);
-  border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  width: fit-content;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none; /* Firefox */
-}
-
-.tab-bar::-webkit-scrollbar {
-  display: none; /* Chrome/Safari */
-}
-
-.tab-btn {
-  background: transparent;
-  color: #94a3b8;
-  border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  font-weight: 600;
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-}
-
-.tab-btn:hover {
-  color: white;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.tab-btn.active {
-  background: #3b82f6;
-  color: white;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  font-weight: 700;
 }
 
 .table-wrapper {
-  height: 100%;
-  overflow: auto;
-  background: rgba(30, 41, 59, 0.7);
-  border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th {
-  position: sticky;
-  top: 0;
-  background: #1e293b;
-  padding: 1rem;
-  font-weight: 600;
-  color: #94a3b8;
-  text-align: left;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  z-index: 10;
-  border-bottom: 2px solid rgba(255, 255, 255, 0.1);
-}
-
-td {
-  padding: 0.5rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.cell-input {
-  width: 100%;
-  background: transparent;
-  border: 1px solid transparent;
-  color: #e2e8f0;
-  padding: 0.5rem;
-  border-radius: 0.25rem;
-  transition: all 0.2s;
-}
-
-.cell-input:focus {
-  outline: none;
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(59, 130, 246, 0.5);
+  flex: 1;
+  overflow: hidden;
 }
 
 .loading-state, .empty-state {
   padding: 4rem;
   text-align: center;
-  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.row-index-cell {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.cell-text {
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background 0.2s;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-text:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+:deep(.n-data-table-td) {
+  padding: 4px !important;
+}
+
+:deep(.n-tabs-nav) {
+  background: rgba(15, 23, 42, 0.3);
+  padding: 0.5rem;
+  border-radius: 0.5rem;
 }
 </style>

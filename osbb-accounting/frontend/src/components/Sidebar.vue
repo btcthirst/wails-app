@@ -1,72 +1,115 @@
-<script setup lang="ts">
-import { RouterLink } from 'vue-router'
-</script>
-
 <template>
-  <nav class="sidebar">
-    <div class="logo">
-      {{ $t('app.name') }}
+  <n-layout-sider
+    bordered
+    collapse-mode="width"
+    :collapsed-width="64"
+    :width="240"
+    :collapsed="collapsed"
+    show-trigger
+    @collapse="collapsed = true"
+    @expand="collapsed = false"
+    class="sidebar"
+  >
+    <div class="logo-container">
+      <h2 v-if="!collapsed" class="logo-text">OSBB</h2>
+      <div v-else class="logo-icon">O</div>
     </div>
-    <ul class="nav-links">
-      <li>
-        <RouterLink to="/" active-class="active">{{ $t('nav.home') }}</RouterLink>
-      </li>
-      <li>
-        <RouterLink to="/import" active-class="active">{{ $t('nav.import') }}</RouterLink>
-      </li>
-      <li>
-        <RouterLink to="/settings" active-class="active">{{ $t('nav.settings') }}</RouterLink>
-      </li>
-      <li>
-        <RouterLink to="/about" active-class="active">{{ $t('nav.about') }}</RouterLink>
-      </li>
-    </ul>
-  </nav>
+    <n-menu
+      v-model:value="activeKey"
+      :collapsed="collapsed"
+      :collapsed-width="64"
+      :collapsed-icon-size="22"
+      :options="menuOptions"
+    />
+  </n-layout-sider>
 </template>
+
+<script setup lang="ts">
+import { ref, h, Component, watch } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import { NLayoutSider, NMenu } from 'naive-ui';
+import type { MenuOption } from 'naive-ui';
+import { useI18n } from 'vue-i18n';
+import {
+  HomeOutline,
+  CloudUploadOutline,
+  SettingsOutline,
+  InformationCircleOutline
+} from '@vicons/ionicons5';
+import { NIcon } from 'naive-ui';
+
+const { t } = useI18n();
+const route = useRoute();
+const collapsed = ref(false);
+const activeKey = ref<string>(route.name as string || 'Home');
+
+function renderIcon(icon: Component) {
+  return () => h(NIcon, null, { default: () => h(icon) });
+}
+
+const menuOptions: MenuOption[] = [
+  {
+    label: () => h(RouterLink, { to: { name: 'Home' } }, { default: () => t('nav.home') }),
+    key: 'Home',
+    icon: renderIcon(HomeOutline)
+  },
+  {
+    label: () => h(RouterLink, { to: { name: 'Import' } }, { default: () => t('nav.import') }),
+    key: 'Import',
+    icon: renderIcon(CloudUploadOutline)
+  },
+  {
+    label: () => h(RouterLink, { to: { name: 'Settings' } }, { default: () => t('nav.settings') }),
+    key: 'Settings',
+    icon: renderIcon(SettingsOutline)
+  },
+  {
+    label: () => h(RouterLink, { to: { name: 'About' } }, { default: () => t('nav.about') }),
+    key: 'About',
+    icon: renderIcon(InformationCircleOutline)
+  }
+];
+
+watch(
+  () => route.name,
+  (newName) => {
+    if (newName) activeKey.value = newName as string;
+  }
+);
+</script>
 
 <style scoped>
 .sidebar {
-  width: 250px;
   height: 100vh;
-  background-color: #2c3e50;
-  color: white;
+  background: #1e293b;
+}
+
+.logo-container {
+  height: 64px;
   display: flex;
-  flex-direction: column;
-  padding: 1rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-.logo {
-  font-size: 1.5rem;
-  font-weight: bold;
-  margin-bottom: 2rem;
-  text-align: center;
-}
-
-.nav-links {
-  list-style: none;
-  padding: 0;
+.logo-text {
   margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  background: linear-gradient(to right, #60a5fa, #a78bfa);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-.nav-links li {
-  margin-bottom: 0.5rem;
+.logo-icon {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #60a5fa;
 }
 
-.nav-links a {
-  display: block;
-  padding: 0.75rem 1rem;
-  color: #ecf0f1;
-  text-decoration: none;
-  border-radius: 4px;
-  transition: background-color 0.2s;
-}
-
-.nav-links a:hover {
-  background-color: #34495e;
-}
-
-.nav-links a.active {
-  background-color: #42b983;
-  color: white;
+:deep(.n-menu-item-content-header) {
+  font-weight: 500;
 }
 </style>

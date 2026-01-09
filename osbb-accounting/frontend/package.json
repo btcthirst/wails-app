@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@vicons/ionicons5": "^0.13.0",
+    "@vicons/utils": "^0.1.4",
     "@wailsio/runtime": "latest",
     "naive-ui": "^2.43.2",
     "vfonts": "^0.0.3",
