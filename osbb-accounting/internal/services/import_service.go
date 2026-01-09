@@ -3,6 +3,7 @@ package services
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"time"
 
@@ -58,12 +59,16 @@ func (s *ImportService) ImportFile() (*ImportedFile, error) {
 
 	selection, err := s.app.Dialog.OpenFileWithOptions(&options).PromptForSingleSelection()
 	if err != nil {
+		slog.Error("Failed to open file dialog", "error", err)
 		return nil, err
 	}
 
 	if selection == "" {
+		slog.Info("File import cancelled by user")
 		return nil, nil // User cancelled
 	}
+
+	slog.Info("Importing file", "path", selection)
 
 	file := ImportedFile{
 		Name:      filepath.Base(selection),
@@ -77,10 +82,12 @@ func (s *ImportService) ImportFile() (*ImportedFile, error) {
 		file.Name, file.Date, file.Path, file.Processed,
 	)
 	if err != nil {
+		slog.Error("Failed to insert imported file into database", "error", err, "file", file.Name)
 		return nil, err
 	}
 
 	file.ID, _ = res.LastInsertId()
+	slog.Info("File imported successfully", "id", file.ID, "name", file.Name)
 
 	return &file, nil
 }
@@ -104,14 +111,17 @@ func (s *ImportService) GetImports() ([]ImportedFile, error) {
 }
 
 func (s *ImportService) ProcessFile(fileID int64) error {
+	slog.Info("Processing file", "fileID", fileID)
 	var path string
 	err := db.DB.QueryRow("SELECT path FROM imported_files WHERE id = ?", fileID).Scan(&path)
 	if err != nil {
+		slog.Error("Failed to get file path from database", "error", err, "fileID", fileID)
 		return err
 	}
 
 	f, err := excelize.OpenFile(path)
 	if err != nil {
+		slog.Error("Failed to open excel file", "error", err, "path", path)
 		return err
 	}
 	defer f.Close()
@@ -119,6 +129,7 @@ func (s *ImportService) ProcessFile(fileID int64) error {
 	// Start transaction
 	tx, err := db.DB.Begin()
 	if err != nil {
+		slog.Error("Failed to start transaction", "error", err)
 		return err
 	}
 	defer tx.Rollback()
@@ -126,12 +137,15 @@ func (s *ImportService) ProcessFile(fileID int64) error {
 	// Clear existing rows if any
 	_, err = tx.Exec("DELETE FROM file_rows WHERE file_id = ?", fileID)
 	if err != nil {
+		slog.Error("Failed to clear existing rows", "error", err, "fileID", fileID)
 		return err
 	}
 
 	for _, sheet := range f.GetSheetList() {
+		slog.Debug("Processing sheet", "sheet", sheet, "fileID", fileID)
 		rows, err := f.GetRows(sheet)
 		if err != nil {
+			slog.Warn("Failed to get rows from sheet", "error", err, "sheet", sheet)
 			continue
 		}
 
@@ -143,6 +157,7 @@ func (s *ImportService) ProcessFile(fileID int64) error {
 
 			jsonData, err := json.Marshal(rowData)
 			if err != nil {
+				slog.Warn("Failed to marshal row data", "error", err, "row", i, "sheet", sheet)
 				continue
 			}
 
@@ -151,6 +166,7 @@ func (s *ImportService) ProcessFile(fileID int64) error {
 				fileID, sheet, i, string(jsonData),
 			)
 			if err != nil {
+				slog.Error("Failed to insert row into database", "error", err, "row", i, "sheet", sheet)
 				return err
 			}
 		}
@@ -158,10 +174,17 @@ func (s *ImportService) ProcessFile(fileID int64) error {
 
 	_, err = tx.Exec("UPDATE imported_files SET processed = 1 WHERE id = ?", fileID)
 	if err != nil {
+		slog.Error("Failed to update file status", "error", err, "fileID", fileID)
 		return err
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		slog.Error("Failed to commit transaction", "error", err)
+		return err
+	}
+
+	slog.Info("File processed successfully", "fileID", fileID)
+	return nil
 }
 
 func (s *ImportService) GetFileRows(fileID int64) ([]FileRow, error) {

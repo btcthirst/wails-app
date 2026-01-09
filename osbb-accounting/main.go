@@ -3,11 +3,13 @@ package main
 import (
 	"embed"
 	_ "embed"
-	"log"
+	"log/slog"
+	"os"
 	"time"
 
 	"github.com/btcthirst/osbb-accounting/internal/db"
 	"github.com/btcthirst/osbb-accounting/internal/services"
+	"github.com/btcthirst/osbb-accounting/pkg/logger"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -30,8 +32,12 @@ func init() {
 // and starts a goroutine that emits a time-based event every second. It subsequently runs the application and
 // logs any error that might occur.
 func main() {
+	logger.Init(slog.LevelDebug)
+	slog.Info("Starting application")
+
 	if err := db.InitDB("osbb.db"); err != nil {
-		log.Fatal(err)
+		slog.Error("Failed to initialize database", "error", err)
+		os.Exit(1)
 	}
 
 	importService := services.NewImportService(nil)
@@ -84,6 +90,7 @@ func main() {
 
 	// If an error occurred while running the application, log it and exit.
 	if err != nil {
-		log.Fatal(err)
+		slog.Error("Application error", "error", err)
+		os.Exit(1)
 	}
 }

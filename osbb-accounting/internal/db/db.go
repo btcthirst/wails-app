@@ -3,12 +3,15 @@ package db
 import (
 	"database/sql"
 
+	"log/slog"
+
 	_ "modernc.org/sqlite"
 )
 
 var DB *sql.DB
 
 func InitDB(path string) error {
+	slog.Info("Initializing database", "path", path)
 	var err error
 	DB, err = sql.Open("sqlite", path)
 	if err != nil {

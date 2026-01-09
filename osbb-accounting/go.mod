@@ -3,6 +3,7 @@ module github.com/btcthirst/osbb-accounting
 go 1.24.0
 
 require (
+	github.com/lmittmann/tint v1.0.7
 	github.com/wailsapp/wails/v3 v3.0.0-alpha.50
 	github.com/xuri/excelize/v2 v2.10.0
 	modernc.org/sqlite v1.42.2
@@ -31,7 +32,6 @@ require (
 	github.com/kevinburke/ssh_config v1.2.0 // indirect
 	github.com/leaanthony/go-ansi-parser v1.6.1 // indirect
 	github.com/leaanthony/u v1.1.1 // indirect
-	github.com/lmittmann/tint v1.0.7 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/ncruces/go-strftime v0.1.9 // indirect
