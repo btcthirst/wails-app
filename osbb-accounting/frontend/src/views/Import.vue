@@ -9,30 +9,55 @@
     </n-page-header>
 
     <n-card :bordered="false" class="table-card">
-      <n-data-table
-        :columns="columns"
-        :data="imports"
-        :loading="loading"
-        :bordered="false"
-        :single-line="false"
-      />
+      <n-space vertical size="medium">
+        <n-input
+          v-model:value="searchQuery"
+          placeholder="Пошук за назвою..."
+          clearable
+          class="search-input"
+        >
+          <template #prefix>
+            <n-icon>
+              <search-outline />
+            </n-icon>
+          </template>
+        </n-input>
+        <n-data-table
+          :columns="columns"
+          :data="filteredImports"
+          :loading="loading"
+          :bordered="false"
+          :single-line="false"
+        />
+      </n-space>
     </n-card>
   </n-space>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, h } from 'vue';
+import { ref, onMounted, h, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { NSpace, NPageHeader, NButton, NCard, NDataTable, NTag, useMessage } from 'naive-ui';
+import { NSpace, NPageHeader, NButton, NCard, NDataTable, NTag, NInput, NIcon, useMessage, useDialog } from 'naive-ui';
+import { SearchOutline, TrashOutline } from '@vicons/ionicons5';
 import type { DataTableColumns } from 'naive-ui';
-import { GetImports, ImportFile, ProcessFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/importservice';
-import { ImportedFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/models';
+import { GetImports, ImportFile, ProcessFile, DeleteFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/importservice';
+import { ImportedFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/models';
 
 const router = useRouter();
 const message = useMessage();
+const dialog = useDialog();
 const imports = ref<ImportedFile[]>([]);
 const loading = ref(false);
+const searchQuery = ref('');
 const processingId = ref<number | null>(null);
+
+const filteredImports = computed(() => {
+  if (!searchQuery.value) return imports.value;
+  const query = searchQuery.value.toLowerCase();
+  return imports.value.filter(item => 
+    item.name.toLowerCase().includes(query)
+  );
+});
 
 const columns: DataTableColumns<ImportedFile> = [
   { title: 'ID', key: 'id', width: 80 },
@@ -74,14 +99,34 @@ const columns: DataTableColumns<ImportedFile> = [
         );
       }
       return h(
-        NButton,
+        NSpace,
+        { justify: 'end' },
         {
-          size: 'small',
-          type: 'info',
-          ghost: true,
-          onClick: () => handleEdit(row.id)
-        },
-        { default: () => 'Редагувати' }
+          default: () => [
+            h(
+              NButton,
+              {
+                size: 'small',
+                type: 'info',
+                ghost: true,
+                onClick: () => handleEdit(row.id)
+              },
+              { default: () => 'Редагувати' }
+            ),
+            h(
+              NButton,
+              {
+                size: 'small',
+                type: 'error',
+                ghost: true,
+                onClick: () => handleDelete(row.id)
+              },
+              {
+                default: () => h(NIcon, null, { default: () => h(TrashOutline) })
+              }
+            )
+          ]
+        }
       );
     }
   }
@@ -131,6 +176,25 @@ const handleEdit = (id: number) => {
   router.push({ name: 'FileEditor', params: { id: id.toString() } });
 };
 
+const handleDelete = (id: number) => {
+  dialog.warning({
+    title: 'Видалення файлу',
+    content: 'Ви впевнені, що хочете видалити цей файл та всі пов\'язані дані?',
+    positiveText: 'Видалити',
+    negativeText: 'Скасувати',
+    onPositiveClick: async () => {
+      try {
+        await DeleteFile(id);
+        message.success('Файл видалено');
+        await fetchImports();
+      } catch (error) {
+        console.error('Failed to delete file:', error);
+        message.error('Помилка при видаленні файлу');
+      }
+    }
+  });
+};
+
 onMounted(() => {
   fetchImports();
 });
@@ -145,6 +209,11 @@ onMounted(() => {
   background: rgba(30, 41, 59, 0.7);
   backdrop-filter: blur(10px);
   border-radius: 1rem;
+}
+
+.search-input {
+  max-width: 400px;
+  margin-bottom: 0.5rem;
 }
 
 :deep(.n-page-header-header__title) {

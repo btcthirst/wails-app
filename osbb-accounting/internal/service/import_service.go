@@ -17,6 +17,21 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+type ImportedFile struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Date      string `json:"date"`
+	Processed bool   `json:"processed"`
+}
+
+type FileRow struct {
+	ID        int64             `json:"id"`
+	FileID    int64             `json:"file_id"`
+	SheetName string            `json:"sheet_name"`
+	RowIndex  int               `json:"row_index"`
+	Data      map[string]string `json:"data"`
+}
+
 type ImportService struct {
 	app      *application.App
 	fileRepo repository.FileRepository
@@ -146,6 +161,92 @@ func (s *ImportService) ProcessFile(ctx context.Context, fileID int64) error {
 
 	slog.Info("File processed successfully", "fileID", fileID)
 	return nil
+}
+
+func (s *ImportService) GetImports(ctx context.Context) ([]ImportedFile, error) {
+	files, err := s.fileRepo.GetFilesRaw(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []ImportedFile
+	for _, f := range files {
+		sheets, _ := s.fileRepo.GetSheetsRaw(ctx, f.ID)
+		result = append(result, ImportedFile{
+			ID:        f.ID,
+			Name:      f.Filename,
+			Date:      f.UploadedAt.Format("2006-01-02 15:04:05"),
+			Processed: len(sheets) > 0,
+		})
+	}
+	return result, nil
+}
+
+func (s *ImportService) DeleteFile(ctx context.Context, id int64) error {
+	slog.Info("Deleting file", "id", id)
+	return s.fileRepo.DeleteFileRaw(ctx, id)
+}
+
+func (s *ImportService) GetFileSheets(ctx context.Context, fileID int64) ([]string, error) {
+	sheets, err := s.fileRepo.GetSheetsRaw(ctx, fileID)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []string
+	for _, sheet := range sheets {
+		result = append(result, sheet.SheetName)
+	}
+	return result, nil
+}
+
+func (s *ImportService) GetSheetRows(ctx context.Context, fileID int64, sheetName string) ([]FileRow, error) {
+	sheets, err := s.fileRepo.GetSheetsRaw(ctx, fileID)
+	if err != nil {
+		return nil, err
+	}
+
+	var targetSheetID int64 = -1
+	for _, sheet := range sheets {
+		if sheet.SheetName == sheetName {
+			targetSheetID = sheet.ID
+			break
+		}
+	}
+
+	if targetSheetID == -1 {
+		return nil, fmt.Errorf("sheet not found: %s", sheetName)
+	}
+
+	rows, err := s.fileRepo.GetRowsRaw(ctx, targetSheetID)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []FileRow
+	for _, row := range rows {
+		var data map[string]string
+		if err := json.Unmarshal([]byte(row.RawCells), &data); err != nil {
+			slog.Error("Failed to unmarshal row data", "error", err, "rowID", row.ID)
+			continue
+		}
+		result = append(result, FileRow{
+			ID:        row.ID,
+			FileID:    fileID,
+			SheetName: sheetName,
+			RowIndex:  row.RowIndex,
+			Data:      data,
+		})
+	}
+	return result, nil
+}
+
+func (s *ImportService) UpdateRow(ctx context.Context, rowID int64, data map[string]string) error {
+	jsonData, err := json.Marshal(data)
+	if err != nil {
+		return fmt.Errorf("failed to marshal row data: %w", err)
+	}
+	return s.fileRepo.UpdateRowRaw(ctx, rowID, string(jsonData))
 }
 
 func calculateChecksum(path string) (string, error) {

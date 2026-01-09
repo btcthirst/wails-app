@@ -15,6 +15,8 @@ type FileRepository interface {
 	GetSheetsRaw(ctx context.Context, fileID int64) ([]domain.FileSheetRaw, error)
 	CreateRowRaw(ctx context.Context, row *domain.SheetRowRaw) error
 	GetRowsRaw(ctx context.Context, sheetID int64) ([]domain.SheetRowRaw, error)
+	DeleteFileRaw(ctx context.Context, id int64) error
+	UpdateRowRaw(ctx context.Context, rowID int64, rawCells string) error
 }
 
 type SQLiteFileRepository struct {
@@ -122,4 +124,21 @@ func (r *SQLiteFileRepository) GetRowsRaw(ctx context.Context, sheetID int64) ([
 		result = append(result, row)
 	}
 	return result, nil
+}
+func (r *SQLiteFileRepository) DeleteFileRaw(ctx context.Context, id int64) error {
+	query := `DELETE FROM imported_files_raw WHERE id = ?`
+	_, err := r.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete file raw: %w", err)
+	}
+	return nil
+}
+
+func (r *SQLiteFileRepository) UpdateRowRaw(ctx context.Context, rowID int64, rawCells string) error {
+	query := `UPDATE sheet_rows_raw SET raw_cells = ? WHERE id = ?`
+	_, err := r.db.ExecContext(ctx, query, rawCells, rowID)
+	if err != nil {
+		return fmt.Errorf("failed to update row raw: %w", err)
+	}
+	return nil
 }

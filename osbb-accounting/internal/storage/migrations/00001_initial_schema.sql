@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS sheet_columns_raw (
     col_header TEXT NOT NULL,    -- Заголовок з Excel
     col_type TEXT,               -- detected type
     col_order INTEGER,
-    FOREIGN KEY (sheet_id) REFERENCES file_sheets_raw(id) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id) REFERENCES file_sheets_raw(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS sheet_rows_raw (
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS sheet_rows_raw (
     raw_cells JSON NOT NULL,     -- {"A":"100", "B":"=A1*2"}
     checksum TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (sheet_id) REFERENCES file_sheets_raw(id) ON DELETE CASCADE,
+    FOREIGN KEY (sheet_id) REFERENCES file_sheets_raw(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS row_versions_raw (
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS row_versions_raw (
     row_id INTEGER NOT NULL,
     raw_cells JSON NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (row_id) REFERENCES sheet_rows_raw(id) ON DELETE CASCADE,
+    FOREIGN KEY (row_id) REFERENCES sheet_rows_raw(id) ON DELETE CASCADE
 );
 -- +goose StatementEnd
 

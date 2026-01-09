@@ -57,8 +57,8 @@ import type { DataTableColumns } from 'naive-ui';
 import EditableCell from '../components/EditableCell.vue';
 import { 
   GetFileSheets, GetSheetRows, UpdateRow, GetImports 
-} from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/importservice';
-import { FileRow } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/services/models';
+} from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/importservice';
+import { FileRow } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/models';
 
 const route = useRoute();
 const router = useRouter();
