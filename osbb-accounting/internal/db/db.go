@@ -2,11 +2,15 @@ package db
 
 import (
 	"database/sql"
-
+	"embed"
 	"log/slog"
 
+	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite"
 )
+
+//go:embed migrations/*.sql
+var embedMigrations embed.FS
 
 var DB *sql.DB
 
@@ -22,32 +26,18 @@ func InitDB(path string) error {
 		return err
 	}
 
-	return createTables()
+	return runMigrations()
 }
 
-func createTables() error {
-	queries := []string{
-		`CREATE TABLE IF NOT EXISTS imported_files (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			name TEXT NOT NULL,
-			date TEXT NOT NULL,
-			path TEXT NOT NULL,
-			processed BOOLEAN DEFAULT 0
-		)`,
-		`CREATE TABLE IF NOT EXISTS file_rows (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			file_id INTEGER NOT NULL,
-			sheet_name TEXT NOT NULL,
-			row_index INTEGER NOT NULL,
-			data TEXT NOT NULL, -- JSON string of row data
-			FOREIGN KEY (file_id) REFERENCES imported_files(id) ON DELETE CASCADE
-		)`,
+func runMigrations() error {
+	goose.SetBaseFS(embedMigrations)
+
+	if err := goose.SetDialect("sqlite3"); err != nil {
+		return err
 	}
 
-	for _, q := range queries {
-		if _, err := DB.Exec(q); err != nil {
-			return err
-		}
+	if err := goose.Up(DB, "migrations"); err != nil {
+		return err
 	}
 
 	return nil
