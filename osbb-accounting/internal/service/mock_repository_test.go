@@ -78,3 +78,37 @@ func (m *MockFileRepository) GetAccrualRecords(ctx context.Context, fileID int64
 func (m *MockFileRepository) GetRowsRawWithLimit(ctx context.Context, sheetID int64, limit int) ([]domain.SheetRowRaw, error) {
 	return nil, nil
 }
+
+type MockOwnerRepository struct{}
+
+func (m *MockOwnerRepository) CreateOwner(ctx context.Context, owner *domain.Owner) (int64, error) {
+	return 1, nil
+}
+
+func (m *MockOwnerRepository) UpdateOwner(ctx context.Context, owner *domain.Owner) error {
+	return nil
+}
+
+func (m *MockOwnerRepository) GetOwnerByFullName(ctx context.Context, fullName string) (*domain.Owner, error) {
+	return nil, nil
+}
+
+func (m *MockOwnerRepository) GetOwners(ctx context.Context) ([]domain.Owner, error) {
+	return nil, nil
+}
+
+func (m *MockOwnerRepository) AddOwnerAccount(ctx context.Context, ownerID int64, account string) error {
+	return nil
+}
+
+func (m *MockOwnerRepository) GetOwnerAccounts(ctx context.Context, ownerID int64) ([]string, error) {
+	return nil, nil
+}
+
+func (m *MockOwnerRepository) DeleteOwnerAccounts(ctx context.Context, ownerID int64) error {
+	return nil
+}
+
+func (m *MockOwnerRepository) DeleteOwner(ctx context.Context, id int64) error {
+	return nil
+}

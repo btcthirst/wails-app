@@ -39,14 +39,16 @@ type SheetDTO struct {
 }
 
 type ImportService struct {
-	app      *application.App
-	fileRepo repository.FileRepository
+	app       *application.App
+	fileRepo  repository.FileRepository
+	ownerRepo repository.OwnerRepository
 }
 
-func NewImportService(app *application.App, fileRepo repository.FileRepository) *ImportService {
+func NewImportService(app *application.App, fileRepo repository.FileRepository, ownerRepo repository.OwnerRepository) *ImportService {
 	return &ImportService{
-		app:      app,
-		fileRepo: fileRepo,
+		app:       app,
+		fileRepo:  fileRepo,
+		ownerRepo: ownerRepo,
 	}
 }
 

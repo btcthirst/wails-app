@@ -43,7 +43,9 @@ func main() {
 	}
 
 	fileRepo := repository.NewSQLiteFileRepository(dbInstance)
-	importService := service.NewImportService(nil, fileRepo)
+	ownerRepo := repository.NewSQLiteOwnerRepository(dbInstance)
+	importService := service.NewImportService(nil, fileRepo, ownerRepo)
+	ownerService := service.NewOwnerService(ownerRepo)
 
 	// Create a new Wails application by providing the necessary options.
 	app := application.New(application.Options{
@@ -51,6 +53,7 @@ func main() {
 		Description: "A demo of using raw HTML & CSS",
 		Services: []application.Service{
 			application.NewService(importService),
+			application.NewService(ownerService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

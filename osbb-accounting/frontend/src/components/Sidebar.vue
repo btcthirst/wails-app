@@ -34,7 +34,8 @@ import {
   HomeOutline,
   CloudUploadOutline,
   SettingsOutline,
-  InformationCircleOutline
+  InformationCircleOutline,
+  PeopleOutline
 } from '@vicons/ionicons5';
 import { NIcon } from 'naive-ui';
 
@@ -57,6 +58,11 @@ const menuOptions: MenuOption[] = [
     label: () => h(RouterLink, { to: { name: 'Import' } }, { default: () => t('nav.import') }),
     key: 'Import',
     icon: renderIcon(CloudUploadOutline)
+  },
+  {
+    label: () => h(RouterLink, { to: { name: 'Owners' } }, { default: () => 'Власники' }),
+    key: 'Owners',
+    icon: renderIcon(PeopleOutline)
   },
   {
     label: () => h(RouterLink, { to: { name: 'Settings' } }, { default: () => t('nav.settings') }),

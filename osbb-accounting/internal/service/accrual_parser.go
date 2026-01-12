@@ -68,13 +68,44 @@ func (s *ImportService) ProcessAccrualFile(ctx context.Context, fileID int64, sh
 			slog.Warn("Could not determine year, using fallback", "year", year)
 		}
 
-		// Find header row (usually index 0)
+		// Find header row dynamically
 		var headerRow map[string]string
+		var headerRowIndex int = -1
+
+		// Sort rows by index to ensure we scan in order
+		sort.Slice(rows, func(i, j int) bool {
+			return rows[i].RowIndex < rows[j].RowIndex
+		})
+
 		for _, r := range rows {
-			if r.RowIndex == 0 {
-				if err := json.Unmarshal([]byte(r.RawCells), &headerRow); err != nil {
-					slog.Error("Failed to unmarshal header row", "error", err)
+			// Limit search to first 20 rows to avoid false positives in data
+			if r.RowIndex > 20 {
+				break
+			}
+
+			var cells map[string]string
+			if err := json.Unmarshal([]byte(r.RawCells), &cells); err != nil {
+				continue
+			}
+
+			// Check if this row looks like a header
+			// We look for specific columns
+			foundKeywords := 0
+			for _, v := range cells {
+				vLower := strings.ToLower(strings.TrimSpace(v))
+				if strings.Contains(vLower, "піб") ||
+					strings.Contains(vLower, "№ кв.") ||
+					strings.Contains(vLower, "квартира") ||
+					strings.Contains(vLower, "особ. рах") {
+					foundKeywords++
 				}
+			}
+
+			// If we found at least 2 keywords, assume it's the header
+			if foundKeywords >= 2 {
+				headerRow = cells
+				headerRowIndex = r.RowIndex
+				slog.Info("Found header row", "index", r.RowIndex, "sheet", sheet.SheetName)
 				break
 			}
 		}
@@ -92,8 +123,24 @@ func (s *ImportService) ProcessAccrualFile(ctx context.Context, fileID int64, sh
 			if err != nil {
 				continue
 			}
-			colMap[v] = append(colMap[v], idx)
+
+			// Normalize headers for robust matching
+			vLower := strings.ToLower(v)
+			key := v
+			if strings.Contains(vLower, "піб") {
+				key = "ПІБ"
+			} else if strings.Contains(vLower, "до сплати") {
+				key = "До сплати"
+			} else if strings.Contains(vLower, "особ. рах") {
+				key = "Особ. рах"
+			} else if strings.Contains(vLower, "№ кв.") || strings.Contains(vLower, "квартира") {
+				key = "№ кв."
+			}
+
+			colMap[key] = append(colMap[key], idx)
 		}
+
+		slog.Info("Detected columns", "map", colMap)
 
 		// Sort indices for each column to ensure deterministic order (left-to-right)
 		for _, indices := range colMap {
@@ -101,8 +148,8 @@ func (s *ImportService) ProcessAccrualFile(ctx context.Context, fileID int64, sh
 		}
 
 		for _, rowRaw := range rows {
-			if rowRaw.RowIndex == 0 {
-				continue // Skip header
+			if rowRaw.RowIndex <= headerRowIndex {
+				continue // Skip header and rows above it
 			}
 
 			var cells map[string]string
@@ -142,6 +189,74 @@ func (s *ImportService) ProcessAccrualFile(ctx context.Context, fileID int64, sh
 			if err := s.fileRepo.CreateAccrualRecord(ctx, record); err != nil {
 				slog.Error("Failed to create accrual record", "error", err, "row", rowRaw.RowIndex)
 			}
+
+			// Extract and save owner
+			if err := s.extractAndSaveOwner(ctx, record.OwnerName, record.PersonalAccount); err != nil {
+				slog.Error("Failed to extract and save owner", "error", err, "owner", record.OwnerName)
+			}
+		}
+	}
+
+	return nil
+}
+
+func (s *ImportService) extractAndSaveOwner(ctx context.Context, fullName, personalAccount string) error {
+	fullName = strings.TrimSpace(fullName)
+	if fullName == "" {
+		return nil
+	}
+
+	// Check if owner exists
+	owner, err := s.ownerRepo.GetOwnerByFullName(ctx, fullName)
+	if err != nil {
+		return fmt.Errorf("failed to check existing owner: %w", err)
+	}
+
+	var ownerID int64
+	if owner != nil {
+		ownerID = owner.ID
+	} else {
+		// Create new owner
+		newOwner := &domain.Owner{
+			FullName: fullName,
+		}
+
+		// Parse name
+		// Check for "Lastname I.O." format (Initials)
+		// Regex or simple check for dots
+		parts := strings.Fields(fullName)
+		if len(parts) > 0 {
+			newOwner.LastName = parts[0]
+
+			// Check if subsequent parts look like initials (contain dots)
+			hasInitials := false
+			for _, p := range parts[1:] {
+				if strings.Contains(p, ".") {
+					hasInitials = true
+					break
+				}
+			}
+
+			if !hasInitials && len(parts) > 1 {
+				newOwner.FirstName = parts[1]
+				if len(parts) > 2 {
+					newOwner.MiddleName = parts[2]
+				}
+			}
+			// If hasInitials is true, we leave FirstName and MiddleName empty as per requirement
+		}
+
+		id, err := s.ownerRepo.CreateOwner(ctx, newOwner)
+		if err != nil {
+			return fmt.Errorf("failed to create owner: %w", err)
+		}
+		ownerID = id
+	}
+
+	// Link account
+	if personalAccount != "" {
+		if err := s.ownerRepo.AddOwnerAccount(ctx, ownerID, personalAccount); err != nil {
+			return fmt.Errorf("failed to link account: %w", err)
 		}
 	}
 

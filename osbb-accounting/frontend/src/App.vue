@@ -3,6 +3,12 @@ import { RouterView, useRoute } from 'vue-router'
 import { NConfigProvider, NDialogProvider, NNotificationProvider, NMessageProvider, NLoadingBarProvider } from 'naive-ui'
 import Sidebar from './components/Sidebar.vue'
 import 'vfonts/Inter.css'
+import {  HomeOutline,
+  CloudUploadOutline,
+  SettingsOutline,
+  InformationCircleOutline,
+  PeopleOutline
+} from '@vicons/ionicons5';
 import { computed } from 'vue'
 import { currentTheme } from './theme'
 

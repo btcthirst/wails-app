@@ -5,6 +5,7 @@ import About from '../views/About.vue'
 import Import from '../views/Import.vue'
 import FileEditor from '../views/FileEditor.vue'
 
+
 const routes = [
     {
         path: '/',
@@ -27,7 +28,12 @@ const routes = [
         component: Import
     },
     {
-        path: '/edit/:id',
+        path: '/owners',
+        name: 'Owners',
+        component: () => import('../views/Owners.vue')
+    },
+    {
+        path: '/file/:id',
         name: 'FileEditor',
         component: FileEditor
     }

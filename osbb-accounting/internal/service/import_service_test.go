@@ -13,8 +13,9 @@ import (
 )
 
 func TestImportService_ProcessFile(t *testing.T) {
-	mockRepo := new(MockFileRepository)
-	svc := NewImportService(nil, mockRepo)
+	mockRepo := &MockFileRepository{}
+	mockOwnerRepo := &MockOwnerRepository{}
+	svc := NewImportService(nil, mockRepo, mockOwnerRepo)
 	ctx := context.Background()
 
 	// Create a temporary XLSX file
