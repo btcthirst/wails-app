@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/btcthirst/osbb-accounting/internal/domain"
 	"github.com/btcthirst/osbb-accounting/internal/repository"
@@ -30,6 +31,11 @@ type FileRow struct {
 	SheetName string            `json:"sheet_name"`
 	RowIndex  int               `json:"row_index"`
 	Data      map[string]string `json:"data"`
+}
+
+type SheetDTO struct {
+	Name  string `json:"name"`
+	Valid bool   `json:"valid"`
 }
 
 type ImportService struct {
@@ -89,6 +95,49 @@ func (s *ImportService) ImportFile(ctx context.Context) (*domain.ImportedFileRaw
 
 	if err := s.fileRepo.CreateFileRaw(ctx, file); err != nil {
 		return nil, fmt.Errorf("failed to save file metadata: %w", err)
+	}
+
+	// Load raw data immediately
+	f, err := excelize.OpenFile(selection)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open excel file: %w", err)
+	}
+	defer f.Close()
+
+	for i, sheetName := range f.GetSheetList() {
+		sheet := &domain.FileSheetRaw{
+			FileID:     file.ID,
+			SheetName:  sheetName,
+			SheetIndex: i,
+		}
+		if err := s.fileRepo.CreateSheetRaw(ctx, sheet); err != nil {
+			slog.Error("Failed to create sheet", "error", err, "sheet", sheetName)
+			continue
+		}
+
+		rows, err := f.GetRows(sheetName)
+		if err != nil {
+			slog.Warn("Failed to get rows", "error", err, "sheet", sheetName)
+			continue
+		}
+
+		for rowIndex, row := range rows {
+			cells := make(map[string]string)
+			for colIndex, cell := range row {
+				cells[fmt.Sprintf("%d", colIndex)] = cell
+			}
+
+			jsonData, _ := json.Marshal(cells)
+			rowRaw := &domain.SheetRowRaw{
+				SheetID:  sheet.ID,
+				RowIndex: rowIndex,
+				RawCells: string(jsonData),
+			}
+
+			if err := s.fileRepo.CreateRowRaw(ctx, rowRaw); err != nil {
+				slog.Error("Failed to create row", "error", err, "row", rowIndex)
+			}
+		}
 	}
 
 	slog.Info("File imported successfully", "id", file.ID, "name", file.Filename)
@@ -160,6 +209,39 @@ func (s *ImportService) ProcessFile(ctx context.Context, fileID int64) error {
 	}
 
 	slog.Info("File processed successfully", "fileID", fileID)
+
+	if strings.Contains(strings.ToLower(targetFile.Filename), "нарахування") {
+		return s.ProcessAccrualFile(ctx, fileID, nil)
+	}
+
+	return nil
+}
+
+func (s *ImportService) ProcessFileSheets(ctx context.Context, fileID int64, sheetNames []string) error {
+	slog.Info("Processing file sheets", "fileID", fileID, "sheets", sheetNames)
+
+	// In a real app, we'd get the path from the DB. For now, we assume it's in the Source field.
+	files, err := s.fileRepo.GetFilesRaw(ctx)
+	if err != nil {
+		return err
+	}
+
+	var targetFile *domain.ImportedFileRaw
+	for _, f := range files {
+		if f.ID == fileID {
+			targetFile = &f
+			break
+		}
+	}
+
+	if targetFile == nil {
+		return fmt.Errorf("file not found: %d", fileID)
+	}
+
+	if strings.Contains(strings.ToLower(targetFile.Filename), "нарахування") {
+		return s.ProcessAccrualFile(ctx, fileID, sheetNames)
+	}
+
 	return nil
 }
 
@@ -171,15 +253,22 @@ func (s *ImportService) GetImports(ctx context.Context) ([]ImportedFile, error) 
 
 	var result []ImportedFile
 	for _, f := range files {
-		sheets, _ := s.fileRepo.GetSheetsRaw(ctx, f.ID)
 		result = append(result, ImportedFile{
 			ID:        f.ID,
 			Name:      f.Filename,
 			Date:      f.UploadedAt.Format("2006-01-02 15:04:05"),
-			Processed: len(sheets) > 0,
+			Processed: s.hasAccruals(ctx, f.ID),
 		})
 	}
 	return result, nil
+}
+
+func (s *ImportService) hasAccruals(ctx context.Context, fileID int64) bool {
+	records, err := s.fileRepo.GetAccrualRecords(ctx, fileID)
+	if err != nil {
+		return false
+	}
+	return len(records) > 0
 }
 
 func (s *ImportService) DeleteFile(ctx context.Context, id int64) error {
@@ -187,17 +276,61 @@ func (s *ImportService) DeleteFile(ctx context.Context, id int64) error {
 	return s.fileRepo.DeleteFileRaw(ctx, id)
 }
 
-func (s *ImportService) GetFileSheets(ctx context.Context, fileID int64) ([]string, error) {
+func (s *ImportService) GetFileSheets(ctx context.Context, fileID int64) ([]SheetDTO, error) {
 	sheets, err := s.fileRepo.GetSheetsRaw(ctx, fileID)
 	if err != nil {
 		return nil, err
 	}
 
-	var result []string
+	var result []SheetDTO
 	for _, sheet := range sheets {
-		result = append(result, sheet.SheetName)
+		valid := false
+		// Fetch first 20 rows to check for headers
+		rows, err := s.fileRepo.GetRowsRawWithLimit(ctx, sheet.ID, 20)
+		if err == nil && len(rows) > 0 {
+			valid = s.validateSheetStructure(rows)
+		}
+
+		result = append(result, SheetDTO{
+			Name:  sheet.SheetName,
+			Valid: valid,
+		})
 	}
 	return result, nil
+}
+
+func (s *ImportService) validateSheetStructure(rows []domain.SheetRowRaw) bool {
+	// Relaxed validation: check for "ПІБ" and "До сплати"
+	// "№ кв." is removed because it can vary (e.g. "№кв", "№  кв", "Квартира")
+	requiredHeaders := []string{"ПІБ", "Внески", "Сплачено"}
+	fmt.Println(rows)
+	for _, row := range rows {
+		var cells map[string]string
+		if err := json.Unmarshal([]byte(row.RawCells), &cells); err != nil {
+			continue
+		}
+
+		// Check if this row contains all required headers
+		foundCount := 0
+		for _, header := range requiredHeaders {
+			headerFound := false
+			for _, cellValue := range cells {
+				if strings.Contains(strings.ToLower(cellValue), strings.ToLower(header)) {
+					fmt.Println("i`m in")
+					headerFound = true
+					break
+				}
+			}
+			if headerFound {
+				foundCount++
+			}
+		}
+
+		if foundCount == len(requiredHeaders) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *ImportService) GetSheetRows(ctx context.Context, fileID int64, sheetName string) ([]FileRow, error) {

@@ -24,6 +24,14 @@ func (m *MockFileRepository) GetFilesRaw(ctx context.Context) ([]domain.Imported
 	return args.Get(0).([]domain.ImportedFileRaw), args.Error(1)
 }
 
+func (m *MockFileRepository) GetFileRaw(ctx context.Context, id int64) (*domain.ImportedFileRaw, error) {
+	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*domain.ImportedFileRaw), args.Error(1)
+}
+
 func (m *MockFileRepository) CreateSheetRaw(ctx context.Context, sheet *domain.FileSheetRaw) error {
 	args := m.Called(ctx, sheet)
 	if s, ok := args.Get(0).(*domain.FileSheetRaw); ok {
@@ -56,6 +64,17 @@ func (m *MockFileRepository) DeleteFileRaw(ctx context.Context, id int64) error 
 }
 
 func (m *MockFileRepository) UpdateRowRaw(ctx context.Context, rowID int64, rawCells string) error {
-	args := m.Called(ctx, rowID, rawCells)
-	return args.Error(0)
+	return nil
+}
+
+func (m *MockFileRepository) CreateAccrualRecord(ctx context.Context, record *domain.AccrualRecord) error {
+	return nil
+}
+
+func (m *MockFileRepository) GetAccrualRecords(ctx context.Context, fileID int64) ([]domain.AccrualRecord, error) {
+	return nil, nil
+}
+
+func (m *MockFileRepository) GetRowsRawWithLimit(ctx context.Context, sheetID int64, limit int) ([]domain.SheetRowRaw, error) {
+	return nil, nil
 }

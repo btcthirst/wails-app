@@ -33,17 +33,49 @@
         />
       </div>
     </n-card>
+
+    <n-modal v-model:show="showProcessModal" preset="dialog" title="Виберіть місяці для обробки">
+      <template #header>
+        <div>Обробка файлу</div>
+      </template>
+      <div class="modal-content">
+        <n-checkbox-group v-model:value="selectedSheets">
+          <n-space vertical>
+            <n-checkbox 
+              v-for="sheet in currentFileSheets" 
+              :key="sheet.name" 
+              :value="sheet.name" 
+              :label="sheet.name" 
+              :disabled="!sheet.valid"
+            />
+          </n-space>
+        </n-checkbox-group>
+      </div>
+      <template #action>
+        <n-space justify="end">
+          <n-button @click="showProcessModal = false">Скасувати</n-button>
+          <n-button type="primary" :loading="processing" @click="confirmProcess" :disabled="selectedSheets.length === 0">
+            Обробити
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, h, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { NSpace, NPageHeader, NButton, NCard, NDataTable, NTag, NInput, NIcon, useMessage, useDialog } from 'naive-ui';
-import { SearchOutline, TrashOutline } from '@vicons/ionicons5';
+import { NSpace, NPageHeader, NButton, NCard, NDataTable, NTag, NInput, NIcon, useMessage, useDialog, NDropdown, NModal, NCheckbox, NCheckboxGroup } from 'naive-ui';
+import { SearchOutline, TrashOutline, EllipsisVertical } from '@vicons/ionicons5';
 import type { DataTableColumns } from 'naive-ui';
-import { GetImports, ImportFile, ProcessFile, DeleteFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/importservice';
+import { GetImports, ImportFile, ProcessFile, DeleteFile, GetFileSheets, ProcessFileSheets } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/importservice';
 import { ImportedFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/models';
+
+interface SheetDTO {
+  name: string;
+  valid: boolean;
+}
 
 const router = useRouter();
 const message = useMessage();
@@ -52,6 +84,11 @@ const imports = ref<ImportedFile[]>([]);
 const loading = ref(false);
 const searchQuery = ref('');
 const processingId = ref<number | null>(null);
+const showProcessModal = ref(false);
+const currentFileSheets = ref<SheetDTO[]>([]);
+const selectedSheets = ref<string[]>([]);
+const currentFileId = ref<number | null>(null);
+const processing = ref(false);
 
 const filteredImports = computed(() => {
   if (!searchQuery.value) return imports.value;
@@ -85,51 +122,45 @@ const columns: DataTableColumns<ImportedFile> = [
   {
     title: 'Дії',
     key: 'actions',
-    width: 150,
-    align: 'right',
-    resizable: true,
+    width: 80,
+    align: 'center',
+    resizable: false,
     render(row) {
-      if (!row.processed) {
-        return h(
-          NButton,
-          {
-            size: 'small',
-            type: 'primary',
-            ghost: true,
-            loading: processingId.value === row.id,
-            onClick: () => handleProcess(row.id)
-          },
-          { default: () => 'Обробити' }
-        );
-      }
       return h(
-        NSpace,
-        { justify: 'end' },
+        NDropdown,
         {
-          default: () => [
-            h(
-              NButton,
-              {
-                size: 'small',
-                type: 'info',
-                ghost: true,
-                onClick: () => handleEdit(row.id)
-              },
-              { default: () => 'Редагувати' }
-            ),
-            h(
-              NButton,
-              {
-                size: 'small',
-                type: 'error',
-                ghost: true,
-                onClick: () => handleDelete(row.id)
-              },
-              {
-                default: () => h(NIcon, null, { default: () => h(TrashOutline) })
+          trigger: 'click',
+          options: [
+            {
+              label: 'Обробити',
+              key: 'process',
+              disabled: row.processed,
+              show: !row.processed
+            },
+            {
+              label: 'Редагувати',
+              key: 'edit'
+            },
+            {
+              label: 'Видалити',
+              key: 'delete',
+              props: {
+                style: { color: '#d03050' }
               }
-            )
-          ]
+            }
+          ].filter(opt => opt.show !== false),
+          onSelect: (key: string) => handleAction(key, row.id)
+        },
+        {
+          default: () => h(
+            NButton,
+            {
+              size: 'small',
+              quaternary: true,
+              circle: true
+            },
+            { default: () => h(NIcon, null, { default: () => h(EllipsisVertical) }) }
+          )
         }
       );
     }
@@ -163,21 +194,67 @@ const handleImport = async () => {
 };
 
 const handleProcess = async (id: number) => {
-  processingId.value = id;
+  currentFileId.value = id;
   try {
-    await ProcessFile(id);
+    const sheets = await GetFileSheets(id);
+    if (sheets && sheets.length > 0) {
+      currentFileSheets.value = sheets;
+      
+      // Select last valid sheet by default
+      const validSheets = sheets.filter((s: SheetDTO) => s.valid);
+      if (validSheets.length > 0) {
+        selectedSheets.value = [validSheets[validSheets.length - 1].name];
+      } else {
+        selectedSheets.value = [];
+      }
+      
+      showProcessModal.value = true;
+    } else {
+      message.warning('У файлі не знайдено листів');
+    }
+  } catch (error) {
+    console.error('Failed to get sheets:', error);
+    message.error('Не вдалося отримати список листів');
+  }
+};
+
+const confirmProcess = async () => {
+  if (!currentFileId.value || selectedSheets.value.length === 0) return;
+  
+  processing.value = true;
+  processingId.value = currentFileId.value; // For table loading indicator if needed
+  
+  try {
+    await ProcessFileSheets(currentFileId.value, selectedSheets.value);
     message.success('Файл оброблено успішно');
+    showProcessModal.value = false;
     await fetchImports();
   } catch (error) {
     console.error('Failed to process file:', error);
     message.error('Помилка при обробці файлу: ' + error);
   } finally {
+    processing.value = false;
     processingId.value = null;
+    currentFileId.value = null;
   }
 };
 
 const handleEdit = (id: number) => {
   router.push({ name: 'FileEditor', params: { id: id.toString() } });
+};
+
+const handleAction = (key: string, id: number) => {
+  switch (key) {
+    case 'process':
+      handleProcess(id);
+      break;
+    case 'edit':
+      handleEdit(id);
+      break;
+    case 'delete':
+      handleDelete(id);
+      break;
+  }
 };
 
 const handleDelete = (id: number) => {

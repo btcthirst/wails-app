@@ -63,6 +63,11 @@ import {
 } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/importservice';
 import { FileRow } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/models';
 
+interface SheetDTO {
+  name: string;
+  valid: boolean;
+}
+
 const route = useRoute();
 const router = useRouter();
 const message = useMessage();
@@ -138,8 +143,6 @@ const columns = computed<DataTableColumns<FileRow>>(() => {
   return cols;
 });
 
-// markDirty function should be defined before use or ensure it's accessible
-
 const isDirty = computed(() => dirtyRows.value.size > 0);
 
 const fetchSheetData = async (sheetName: string) => {
@@ -186,11 +189,17 @@ const handleBeforeLeave = (name: string) => {
 const fetchData = async () => {
   loading.value = true;
   try {
-    const [sheetNames, imports] = await Promise.all([
+    const [sheetData, imports] = await Promise.all([
       GetFileSheets(fileId),
       GetImports()
     ]);
-    sheets.value = sheetNames || [];
+    
+    // Map SheetDTO[] to string[] for the tabs
+    if (sheetData) {
+      sheets.value = sheetData.map((s: SheetDTO) => s.name);
+    } else {
+      sheets.value = [];
+    }
     
     const currentFile = imports?.find(f => f.id === fileId);
     if (currentFile) {
