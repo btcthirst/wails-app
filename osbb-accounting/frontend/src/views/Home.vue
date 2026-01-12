@@ -8,5 +8,7 @@
 <style scoped>
 .page {
   padding: 2rem;
+  height: 100%;
+  overflow: hidden;
 }
 </style>

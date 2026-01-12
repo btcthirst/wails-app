@@ -81,7 +81,7 @@ watch(
 <style scoped>
 .sidebar {
   height: 100vh;
-  background: #1e293b;
+  transition: background-color 0.3s ease;
 }
 
 .logo-container {
@@ -90,6 +90,10 @@ watch(
   align-items: center;
   justify-content: center;
   padding: 0 20px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+html.dark .logo-container {
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 

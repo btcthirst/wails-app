@@ -1,7 +1,7 @@
 :root {
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
-    "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
+        "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
+        sans-serif;
     font-size: 16px;
     line-height: 24px;
     font-weight: 400;
@@ -27,7 +27,7 @@
     font-style: normal;
     font-weight: 400;
     src: local(""),
-    url("./Inter-Medium.ttf") format("truetype");
+        url("./Inter-Medium.ttf") format("truetype");
 }
 
 h3 {
@@ -63,11 +63,7 @@ button {
 
 body {
     margin: 0;
-    display: flex;
-    place-items: center;
-    place-content: center;
     min-width: 320px;
-    min-height: 100vh;
 }
 
 .container {
@@ -83,9 +79,8 @@ h1 {
 }
 
 #app {
-    max-width: 1280px;
-    margin: 0 auto;
-    text-align: center;
+    width: 100%;
+    height: 100%;
 }
 
 .result {

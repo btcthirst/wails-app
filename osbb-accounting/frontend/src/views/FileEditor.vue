@@ -1,6 +1,6 @@
 <template>
-  <n-space vertical size="large" class="editor-container">
-    <n-page-header @back="goBack">
+  <div class="editor-container">
+    <n-page-header @back="goBack" class="header">
       <template #title>
         <span class="header-title">Редагування: {{ fileName }}</span>
       </template>
@@ -11,26 +11,29 @@
       </template>
     </n-page-header>
 
-    <n-card :bordered="false" class="editor-card">
+    <n-card :bordered="false" class="editor-card" content-style="display: flex; flex-direction: column; height: 100%; padding: 0;">
       <n-tabs 
         v-if="sheets.length > 0" 
         type="card" 
         v-model:value="currentSheet" 
-        animated
         @before-leave="handleBeforeLeave"
+        class="editor-tabs"
+        content-style="flex: 1; display: flex; flex-direction: column; min-height: 0;"
+        pane-style="flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0;"
       >
-        <n-tab-pane v-for="sheet in sheets" :key="sheet" :name="sheet" :tab="sheet">
+        <n-tab-pane v-for="sheet in sheets" :key="sheet" :name="sheet" :tab="sheet" class="sheet-pane">
           <div class="table-wrapper">
             <n-data-table
               remote
               virtual-scroll
+              flex-height
               :columns="columns"
               :data="rows"
               :loading="loadingSheet"
               :bordered="false"
               :single-line="false"
-              :max-height="'calc(100vh - 320px)'"
               :row-key="(row: FileRow) => row.id"
+              class="data-table"
             />
           </div>
         </n-tab-pane>
@@ -43,7 +46,7 @@
         <n-empty description="Дані не знайдені" />
       </div>
     </n-card>
-  </n-space>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -118,7 +121,8 @@ const columns = computed<DataTableColumns<FileRow>>(() => {
     cols.push({
       title: getColumnLetter(i),
       key: `data.${colKey}`,
-      width: 150,
+      minWidth: 150,
+      resizable: true,
       render(row) {
         return h(EditableCell, {
           value: row.data[colKey] || '',
@@ -255,21 +259,73 @@ onMounted(() => {
 
 <style scoped>
 .editor-container {
-  padding: 2rem;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
+  padding: 1.5rem;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 1rem;
   box-sizing: border-box;
+  overflow: hidden;
+}
+
+.header {
+  margin: 0;
 }
 
 .editor-card {
-  flex: 1;
+  height: 100%;
   background: rgba(30, 41, 59, 0.7);
   backdrop-filter: blur(10px);
   border-radius: 1rem;
+  overflow: hidden;
+}
+
+:deep(.n-card__content) {
+  flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.editor-tabs {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+:deep(.n-tabs-nav) {
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.3);
+  padding: 0.5rem 0.5rem 0 0.5rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+
+:deep(.n-tabs-content) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+:deep(.n-tab-pane) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.table-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1rem;
+}
+
+.data-table {
+  flex: 1;
+  height: 100%; /* Explicit height for flex-height table */
 }
 
 .header-title {
@@ -278,11 +334,6 @@ onMounted(() => {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   font-weight: 700;
-}
-
-.table-wrapper {
-  flex: 1;
-  overflow: hidden;
 }
 
 .loading-state, .empty-state {

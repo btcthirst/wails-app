@@ -1,6 +1,6 @@
 <template>
-  <n-space vertical size="large" class="import-container">
-    <n-page-header title="Імпорт файлів">
+  <div class="import-container">
+    <n-page-header title="Імпорт файлів" class="header">
       <template #extra>
         <n-button type="primary" :loading="loading" @click="handleImport">
           Імпортувати новий файл
@@ -8,8 +8,8 @@
       </template>
     </n-page-header>
 
-    <n-card :bordered="false" class="table-card">
-      <n-space vertical size="medium">
+    <n-card :bordered="false" class="table-card" content-style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+      <div class="table-wrapper">
         <n-input
           v-model:value="searchQuery"
           placeholder="Пошук за назвою..."
@@ -28,10 +28,12 @@
           :loading="loading"
           :bordered="false"
           :single-line="false"
+          flex-height
+          class="data-table"
         />
-      </n-space>
+      </div>
     </n-card>
-  </n-space>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -60,13 +62,14 @@ const filteredImports = computed(() => {
 });
 
 const columns: DataTableColumns<ImportedFile> = [
-  { title: 'ID', key: 'id', width: 80 },
-  { title: 'Назва', key: 'name' },
-  { title: 'Дата', key: 'date', width: 200 },
+  { title: 'ID', key: 'id', width: 80, resizable: true },
+  { title: 'Назва', key: 'name', resizable: true },
+  { title: 'Дата', key: 'date', width: 200, resizable: true },
   {
     title: 'Статус',
     key: 'processed',
     width: 120,
+    resizable: true,
     render(row) {
       return h(
         NTag,
@@ -84,6 +87,7 @@ const columns: DataTableColumns<ImportedFile> = [
     key: 'actions',
     width: 150,
     align: 'right',
+    resizable: true,
     render(row) {
       if (!row.processed) {
         return h(
@@ -203,17 +207,52 @@ onMounted(() => {
 <style scoped>
 .import-container {
   padding: 2rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.header {
+  flex-shrink: 0;
+  margin-bottom: 1.5rem;
 }
 
 .table-card {
+  flex: 1;
   background: rgba(30, 41, 59, 0.7);
   backdrop-filter: blur(10px);
   border-radius: 1rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+:deep(.n-card__content) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.table-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.data-table {
+  flex: 1;
+  height: 100%;
 }
 
 .search-input {
   max-width: 400px;
-  margin-bottom: 0.5rem;
 }
 
 :deep(.n-page-header-header__title) {
