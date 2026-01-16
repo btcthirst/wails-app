@@ -58,6 +58,11 @@ func (s *ImportService) ProcessStatementFile(ctx context.Context, fileID int64, 
 			continue
 		}
 
+		if !isStatement311Sheet(rows) {
+			slog.Info("Sheet does not look like Statement 311, skipping", "sheet", sheet.SheetName)
+			continue
+		}
+
 		// Try to find year in content if not found in filename or as a cross-check
 		year := yearFromFilename
 		if year == 0 {
@@ -207,4 +212,32 @@ func (s *ImportService) ProcessStatementFile(ctx context.Context, fileID int64, 
 		}
 	}
 	return nil
+}
+
+func isStatement311Sheet(rows []domain.SheetRowRaw) bool {
+	keywords := []string{"постачальник", "контрагент", "дата", "оборот по", "313", "63", "94", "рах.", "відомість", "311"}
+	foundKeywords := make(map[string]bool)
+
+	for _, row := range rows {
+		if row.RowIndex > 20 {
+			break
+		}
+
+		var cells map[string]string
+		if err := json.Unmarshal([]byte(row.RawCells), &cells); err != nil {
+			continue
+		}
+
+		for _, val := range cells {
+			valLower := strings.ToLower(val)
+			for _, kw := range keywords {
+				if strings.Contains(valLower, kw) {
+					foundKeywords[kw] = true
+				}
+			}
+		}
+	}
+
+	// If we found at least 2 unique keywords, it's likely a 311 statement
+	return len(foundKeywords) >= 2
 }

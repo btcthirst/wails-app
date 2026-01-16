@@ -5,7 +5,9 @@ import (
 	"embed"
 	"fmt"
 	"log/slog"
+	"time"
 
+	"github.com/btcthirst/osbb-accounting/internal/config"
 	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite"
 )
@@ -13,12 +15,16 @@ import (
 //go:embed migrations/*.sql
 var embedMigrations embed.FS
 
-func NewSQLiteStorage(path string) (*sql.DB, error) {
-	slog.Info("Initializing SQLite storage", "path", path)
-	db, err := sql.Open("sqlite", path)
+func NewSQLiteStorage(cfg config.DatabaseConfig) (*sql.DB, error) {
+	slog.Info("Initializing SQLite storage", "path", cfg.Path)
+	db, err := sql.Open("sqlite", cfg.Path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
+
+	db.SetMaxOpenConns(cfg.MaxOpenConns)
+	db.SetMaxIdleConns(cfg.MaxIdleConns)
+	db.SetConnMaxLifetime(time.Duration(cfg.ConnMaxLifetime) * time.Minute)
 
 	if err := db.Ping(); err != nil {
 		return nil, fmt.Errorf("failed to ping database: %w", err)

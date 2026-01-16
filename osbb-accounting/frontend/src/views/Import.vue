@@ -205,10 +205,15 @@ const handleProcess = async (id: number) => {
   try {
     const sheets = await GetFileSheets(id);
     if (sheets && sheets.length > 0) {
-      currentFileSheets.value = sheets;
+      // Ensure plain objects for better reactivity/access
+      const plainSheets = sheets.map((s: any) => ({ 
+        name: s.name || s.Name, 
+        valid: s.valid !== undefined ? s.valid : s.Valid 
+      }));
+      currentFileSheets.value = plainSheets;
       
       // Select last valid sheet by default
-      const validSheets = sheets.filter((s: SheetDTO) => s.valid);
+      const validSheets = plainSheets.filter((s: any) => s.valid);
       if (validSheets.length > 0) {
         selectedSheets.value = [validSheets[validSheets.length - 1].name];
       } else {

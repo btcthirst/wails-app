@@ -3,10 +3,13 @@ package main
 import (
 	"embed"
 	_ "embed"
+	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
+	"github.com/btcthirst/osbb-accounting/internal/config"
 	"github.com/btcthirst/osbb-accounting/internal/repository/sqlite"
 	"github.com/btcthirst/osbb-accounting/internal/service"
 	"github.com/btcthirst/osbb-accounting/internal/storage"
@@ -33,10 +36,26 @@ func init() {
 // and starts a goroutine that emits a time-based event every second. It subsequently runs the application and
 // logs any error that might occur.
 func main() {
-	logger.Init(slog.LevelDebug)
+	cfg, err := config.LoadConfig("config.yaml")
+	if err != nil {
+		fmt.Printf("Failed to load config: %v\n", err)
+		os.Exit(1)
+	}
+
+	// Initialize logger with config
+	logLevel := slog.LevelInfo
+	switch strings.ToLower(cfg.Logging.Level) {
+	case "debug":
+		logLevel = slog.LevelDebug
+	case "warn":
+		logLevel = slog.LevelWarn
+	case "error":
+		logLevel = slog.LevelError
+	}
+	logger.Init(logLevel)
 	slog.Info("Starting application")
 
-	dbInstance, err := storage.NewSQLiteStorage("osbb.db")
+	dbInstance, err := storage.NewSQLiteStorage(cfg.Database)
 	if err != nil {
 		slog.Error("Failed to initialize database", "error", err)
 		os.Exit(1)
@@ -73,7 +92,9 @@ func main() {
 	// 'BackgroundColour' is the background colour of the window.
 	// 'URL' is the URL that will be loaded into the webview.
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Window 1",
+		Title:  cfg.Server.WindowTitle,
+		Width:  cfg.Server.Width,
+		Height: cfg.Server.Height,
 		Mac: application.MacWindow{
 			InvisibleTitleBarHeight: 50,
 			Backdrop:                application.MacBackdropTranslucent,

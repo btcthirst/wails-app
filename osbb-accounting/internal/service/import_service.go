@@ -234,6 +234,11 @@ func (s *ImportService) ProcessFile(ctx context.Context, fileID int64) error {
 		return s.ProcessAccrualFile(ctx, fileID, nil)
 	}
 
+	filenameLower := strings.ToLower(targetFile.Filename)
+	if strings.Contains(filenameLower, "відомість") && strings.Contains(filenameLower, "311") {
+		return s.ProcessStatementFile(ctx, fileID, nil)
+	}
+
 	return nil
 }
 
@@ -260,6 +265,11 @@ func (s *ImportService) ProcessFileSheets(ctx context.Context, fileID int64, she
 
 	if strings.Contains(strings.ToLower(targetFile.Filename), "нарахування") {
 		return s.ProcessAccrualFile(ctx, fileID, sheetNames)
+	}
+
+	filenameLower := strings.ToLower(targetFile.Filename)
+	if strings.Contains(filenameLower, "відомість") && strings.Contains(filenameLower, "311") {
+		return s.ProcessStatementFile(ctx, fileID, sheetNames)
 	}
 
 	return nil
@@ -320,8 +330,10 @@ func (s *ImportService) GetFileSheets(ctx context.Context, fileID int64) ([]Shee
 }
 
 func (s *ImportService) validateSheetStructure(rows []domain.SheetRowRaw) bool {
-	// Relaxed validation: check for "ПІБ" and "До сплати"
-	// "№ кв." is removed because it can vary (e.g. "№кв", "№  кв", "Квартира")
+	return s.isAccrualSheet(rows) || isStatement311Sheet(rows)
+}
+
+func (s *ImportService) isAccrualSheet(rows []domain.SheetRowRaw) bool {
 	requiredHeaders := []string{"ПІБ", "Внески", "Сплачено"}
 	for _, row := range rows {
 		var cells map[string]string
@@ -329,7 +341,6 @@ func (s *ImportService) validateSheetStructure(rows []domain.SheetRowRaw) bool {
 			continue
 		}
 
-		// Check if this row contains all required headers
 		foundCount := 0
 		for _, header := range requiredHeaders {
 			headerFound := false

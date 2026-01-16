@@ -93,3 +93,74 @@ func TestProcessStatementFile(t *testing.T) {
 		t.Errorf("Expected 60.00 for 94, got %s", rec.Credit311ToDebit94)
 	}
 }
+
+func TestIsStatement311Sheet(t *testing.T) {
+	tests := []struct {
+		name     string
+		rows     []domain.SheetRowRaw
+		expected bool
+	}{
+		{
+			name: "Valid 311 sheet",
+			rows: []domain.SheetRowRaw{
+				{RowIndex: 0, RawCells: `{"0":"Постачальник", "1":"Дата", "2":"Оборот по Дт", "3":"313", "4":"63", "5":"94"}`},
+			},
+			expected: true,
+		},
+		{
+			name: "Invalid sheet",
+			rows: []domain.SheetRowRaw{
+				{RowIndex: 0, RawCells: `{"0":"Some", "1":"Other", "2":"Data"}`},
+			},
+			expected: false,
+		},
+		{
+			name: "Keywords in different rows",
+			rows: []domain.SheetRowRaw{
+				{RowIndex: 0, RawCells: `{"0":"Постачальник"}`},
+				{RowIndex: 1, RawCells: `{"0":"Дата"}`},
+				{RowIndex: 2, RawCells: `{"0":"Оборот по"}`},
+				{RowIndex: 3, RawCells: `{"0":"313"}`},
+			},
+			expected: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isStatement311Sheet(tt.rows); got != tt.expected {
+				t.Errorf("isStatement311Sheet() = %v, want %v", got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestProcessStatementFile_SkipInvalidSheet(t *testing.T) {
+	fileRepo := &mockFileRepository{
+		file: &domain.ImportedFileRaw{Filename: "відомість_311.xlsx"},
+		sheets: []domain.FileSheetRaw{
+			{ID: 1, SheetName: "InvalidSheet"},
+		},
+		rows: []domain.SheetRowRaw{
+			{
+				RowIndex: 0,
+				RawCells: `{"0":"Some", "1":"Other", "2":"Data"}`,
+			},
+		},
+	}
+
+	statementRepo := &mockStatementRepository{}
+	service := &ImportService{
+		fileRepo:      fileRepo,
+		statementRepo: statementRepo,
+	}
+
+	err := service.ProcessStatementFile(context.Background(), 1, nil)
+	if err != nil {
+		t.Fatalf("ProcessStatementFile failed: %v", err)
+	}
+
+	if len(statementRepo.records) != 0 {
+		t.Fatalf("Expected 0 records, got %d", len(statementRepo.records))
+	}
+}
