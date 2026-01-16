@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/btcthirst/osbb-accounting/internal/domain"
 )
@@ -64,7 +65,7 @@ func (s *ImportService) ProcessAccrualFile(ctx context.Context, fileID int64, sh
 		}
 		// Default to current year if still 0 (or maybe handle as error?)
 		if year == 0 {
-			year = 2024 // Fallback
+			year = time.Now().Year() // Fallback
 			slog.Warn("Could not determine year, using fallback", "year", year)
 		}
 
@@ -186,7 +187,7 @@ func (s *ImportService) ProcessAccrualFile(ctx context.Context, fileID int64, sh
 				Year:            year,
 			}
 
-			if err := s.fileRepo.CreateAccrualRecord(ctx, record); err != nil {
+			if err := s.accrualRepo.CreateAccrualRecord(ctx, record); err != nil {
 				slog.Error("Failed to create accrual record", "error", err, "row", rowRaw.RowIndex)
 			}
 

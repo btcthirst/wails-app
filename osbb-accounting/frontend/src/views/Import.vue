@@ -1,18 +1,17 @@
 <template>
   <div class="import-container">
-    <n-page-header title="Імпорт файлів" class="header">
-      <template #extra>
-        <n-button type="primary" :loading="loading" @click="handleImport">
-          Імпортувати новий файл
-        </n-button>
-      </template>
-    </n-page-header>
+    <div class="page-header">
+      <h1 class="header-title">{{ t('import.title') }}</h1>
+      <n-button type="primary" :loading="loading" @click="handleImport">
+        {{ t('import.newFile') }}
+      </n-button>
+    </div>
 
-    <n-card :bordered="false" class="table-card" content-style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+    <n-card :bordered="false" class="glass-card table-card" content-style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
       <div class="table-wrapper">
         <n-input
           v-model:value="searchQuery"
-          placeholder="Пошук за назвою..."
+          :placeholder="t('searchPlaceholder')"
           clearable
           class="search-input"
         >
@@ -34,9 +33,9 @@
       </div>
     </n-card>
 
-    <n-modal v-model:show="showProcessModal" preset="dialog" title="Виберіть місяці для обробки">
+    <n-modal v-model:show="showProcessModal" preset="dialog" :title="t('import.selectSheets')">
       <template #header>
-        <div>Обробка файлу</div>
+        <div>{{ t('import.selectSheets') }}</div>
       </template>
       <div class="modal-content">
         <n-checkbox-group v-model:value="selectedSheets">
@@ -53,9 +52,9 @@
       </div>
       <template #action>
         <n-space justify="end">
-          <n-button @click="showProcessModal = false">Скасувати</n-button>
+          <n-button @click="showProcessModal = false">{{   t('import.cancel') }}</n-button>
           <n-button type="primary" :loading="processing" @click="confirmProcess" :disabled="selectedSheets.length === 0">
-            Обробити
+            {{ t('import.process') }}
           </n-button>
         </n-space>
       </template>
@@ -66,17 +65,20 @@
 <script setup lang="ts">
 import { ref, onMounted, h, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { NSpace, NPageHeader, NButton, NCard, NDataTable, NTag, NInput, NIcon, useMessage, useDialog, NDropdown, NModal, NCheckbox, NCheckboxGroup } from 'naive-ui';
+import { NSpace, NButton, NCard, NDataTable, NTag, NInput, NIcon, useMessage, useDialog, NDropdown, NModal, NCheckbox, NCheckboxGroup } from 'naive-ui';
 import { SearchOutline, TrashOutline, EllipsisVertical } from '@vicons/ionicons5';
 import type { DataTableColumns } from 'naive-ui';
 import { GetImports, ImportFile, ProcessFile, DeleteFile, GetFileSheets, ProcessFileSheets } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/importservice';
 import { ImportedFile } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/models';
+import { useI18n } from 'vue-i18n';
+import { parseError } from '../utils/errorHandler';
 
 interface SheetDTO {
   name: string;
   valid: boolean;
 }
 
+const { t } = useI18n();
 const router = useRouter();
 const message = useMessage();
 const dialog = useDialog();
@@ -115,7 +117,7 @@ const columns: DataTableColumns<ImportedFile> = [
           bordered: false,
           round: true
         },
-        { default: () => (row.processed ? 'Оброблено' : 'Очікує') }
+        { default: () => (row.processed ? t('import.processed') : t('import.pending')) }
       );
     }
   },
@@ -186,8 +188,13 @@ const handleImport = async () => {
       await fetchImports();
     }
   } catch (error) {
+    const { code, message: errMsg } = parseError(error);
     console.error('Failed to import file:', error);
-    message.error('Помилка при імпорті файлу');
+    if (code === 'VALIDATION_ERROR') {
+      message.error('Помилка валідації: ' + errMsg);
+    } else {
+      message.error('Помилка при імпорті файлу');
+    }
   } finally {
     loading.value = false;
   }
@@ -290,16 +297,16 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
-.header {
-  flex-shrink: 0;
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 1.5rem;
+  flex-shrink: 0;
 }
 
 .table-card {
   flex: 1;
-  background: rgba(30, 41, 59, 0.7);
-  backdrop-filter: blur(10px);
-  border-radius: 1rem;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -332,11 +339,5 @@ onMounted(() => {
   max-width: 400px;
 }
 
-:deep(.n-page-header-header__title) {
-  background: linear-gradient(to right, #60a5fa, #a78bfa);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 700;
-}
+
 </style>

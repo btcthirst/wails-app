@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/btcthirst/osbb-accounting/internal/repository"
+	"github.com/btcthirst/osbb-accounting/internal/repository/sqlite"
 	"github.com/btcthirst/osbb-accounting/internal/service"
 	"github.com/btcthirst/osbb-accounting/internal/storage"
 	"github.com/btcthirst/osbb-accounting/pkg/logger"
@@ -42,9 +42,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	fileRepo := repository.NewSQLiteFileRepository(dbInstance)
-	ownerRepo := repository.NewSQLiteOwnerRepository(dbInstance)
-	importService := service.NewImportService(nil, fileRepo, ownerRepo)
+	fileRepo := sqlite.NewSQLiteFileRepository(dbInstance)
+	statementRepo := sqlite.NewSQLiteStatementRepository(dbInstance)
+	accrualRepo := sqlite.NewSQLiteAccrualRepository(dbInstance)
+	ownerRepo := sqlite.NewSQLiteOwnerRepository(dbInstance)
+	importService := service.NewImportService(nil, fileRepo, statementRepo, accrualRepo, ownerRepo)
 	ownerService := service.NewOwnerService(ownerRepo)
 
 	// Create a new Wails application by providing the necessary options.

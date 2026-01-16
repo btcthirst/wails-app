@@ -1,21 +1,20 @@
 <template>
   <div class="owners-container">
-    <n-page-header :title="$t('nav.owners')" class="header">
-      <template #extra>
-        <n-button type="primary" @click="handleAdd">
-          <template #icon>
-            <n-icon><AddOutline /></n-icon>
-          </template>
-          Додати власника
-        </n-button>
-      </template>
-    </n-page-header>
+    <div class="page-header">
+      <h1 class="header-title">{{ $t('nav.owners') }}</h1>
+      <n-button type="primary" @click="handleAdd">
+        <template #icon>
+          <n-icon><AddOutline /></n-icon>
+        </template>
+        {{ t('owners.addOwner') }}
+      </n-button>
+    </div>
 
-    <n-card :bordered="false" class="table-card" content-style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+    <n-card :bordered="false" class="glass-card table-card" content-style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
       <div class="table-wrapper">
         <n-input
           v-model:value="searchQuery"
-          placeholder="Пошук за ім'ям..."
+          :placeholder="t('owners.searchPlaceholder')"
           clearable
           class="search-input"
         >
@@ -38,26 +37,26 @@
 
     <n-modal v-model:show="showModal" preset="card" :title="modalTitle" style="width: 600px">
       <n-form ref="formRef" :model="formModel" :rules="rules" label-placement="left" label-width="120" require-mark-placement="right-hanging">
-        <n-form-item label="ПІБ" path="full_name">
-          <n-input v-model:value="formModel.full_name" placeholder="Прізвище Ім'я По батькові" />
+        <n-form-item :label="t('owners.fullName')" path="full_name">
+          <n-input v-model:value="formModel.full_name" :placeholder="t('owners.fullNamePlaceholder')" />
         </n-form-item>
-        <n-form-item label="Телефон" path="phone">
-          <n-input v-model:value="formModel.phone" placeholder="+380..." />
+        <n-form-item :label="t('owners.phone')" path="phone">
+          <n-input v-model:value="formModel.phone" :placeholder="t('owners.phonePlaceholder')" />
         </n-form-item>
-        <n-form-item label="Паспорт" path="passport">
-          <n-input v-model:value="formModel.passport" placeholder="Серія та номер" />
+        <n-form-item :label="t('owners.passport')" path="passport">
+          <n-input v-model:value="formModel.passport" :placeholder="t('owners.passportPlaceholder')" />
         </n-form-item>
-        <n-form-item label="Дод. дані" path="additional_data">
-          <n-input v-model:value="formModel.additional_data" type="textarea" placeholder="Коментарі, замітки..." />
+        <n-form-item :label="t('owners.additionalData')" path="additional_data">
+          <n-input v-model:value="formModel.additional_data" type="textarea" :placeholder="t('owners.additionalDataPlaceholder')" />
         </n-form-item>
-        <n-form-item label="Рахунки">
+        <n-form-item :label="t('owners.accounts')">
           <n-dynamic-tags v-model:value="formModel.accounts" />
         </n-form-item>
       </n-form>
       <template #footer>
         <div class="flex justify-end gap-2">
-          <n-button @click="showModal = false">Скасувати</n-button>
-          <n-button type="primary" @click="handleSave" :loading="saving">Зберегти</n-button>
+          <n-button @click="showModal = false">{{ t('common.cancel') }}</n-button>
+          <n-button type="primary" @click="handleSave" :loading="saving">{{ t('common.save') }}</n-button>
         </div>
       </template>
     </n-modal>
@@ -67,10 +66,11 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, h } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCard, NDataTable, NInput, NIcon, NTag, NModal, NForm, NFormItem, NDynamicTags, useMessage, NDropdown, useDialog, NPageHeader } from 'naive-ui';
+import { NButton, NCard, NDataTable, NInput, NIcon, NTag, NModal, NForm, NFormItem, NDynamicTags, useMessage, NDropdown, useDialog } from 'naive-ui';
 import { SearchOutline, AddOutline, EllipsisVertical } from '@vicons/ionicons5';
 import { GetOwners, UpdateOwner, CreateOwner, DeleteOwner } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/ownerservice';
 import { Owner } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/domain/models';
+import { parseError } from '../utils/errorHandler';
 
 const { t } = useI18n();
 const message = useMessage();
@@ -103,7 +103,7 @@ const rules = {
   }
 };
 
-const modalTitle = computed(() => isEdit.value ? 'Редагувати власника' : 'Додати власника');
+const modalTitle = computed(() => isEdit.value ? t('owners.editOwner') : t('owners.addOwner'));
 
 const columns = [
   { title: 'ID', key: 'id', width: 60 },
@@ -242,16 +242,21 @@ async function handleSave() {
       try {
         if (isEdit.value) {
           await UpdateOwner(formModel.value);
-          message.success('Власника оновлено');
+          message.success(t('owners.updated'));
         } else {
           await CreateOwner(formModel.value);
-          message.success('Власника створено');
+          message.success(t('owners.created'));
         }
         showModal.value = false;
         await loadOwners();
       } catch (error) {
+        const { code, message: errMsg } = parseError(error);
         console.error('Failed to save owner:', error);
-        message.error('Помилка при збереженні');
+        if (code === 'VALIDATION_ERROR') {
+          message.error(t('owners.validationFailed'));
+        } else {
+          message.error(t('owners.saveFailed'));
+        }
       } finally {
         saving.value = false;
       }
@@ -269,16 +274,16 @@ async function handleSave() {
   box-sizing: border-box;
 }
 
-.header {
-  flex-shrink: 0;
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 1.5rem;
+  flex-shrink: 0;
 }
 
 .table-card {
   flex: 1;
-  background: rgba(30, 41, 59, 0.7);
-  backdrop-filter: blur(10px);
-  border-radius: 1rem;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -311,11 +316,5 @@ async function handleSave() {
   max-width: 400px;
 }
 
-:deep(.n-page-header-header__title) {
-  background: linear-gradient(to right, #60a5fa, #a78bfa);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 700;
-}
+
 </style>

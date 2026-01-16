@@ -14,6 +14,7 @@ import (
 
 	"github.com/btcthirst/osbb-accounting/internal/domain"
 	"github.com/btcthirst/osbb-accounting/internal/repository"
+	"github.com/btcthirst/osbb-accounting/internal/validation"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/xuri/excelize/v2"
 )
@@ -39,16 +40,20 @@ type SheetDTO struct {
 }
 
 type ImportService struct {
-	app       *application.App
-	fileRepo  repository.FileRepository
-	ownerRepo repository.OwnerRepository
+	app           *application.App
+	fileRepo      repository.FileRepository
+	statementRepo repository.StatementRepository
+	accrualRepo   repository.AccrualRepository
+	ownerRepo     repository.OwnerRepository
 }
 
-func NewImportService(app *application.App, fileRepo repository.FileRepository, ownerRepo repository.OwnerRepository) *ImportService {
+func NewImportService(app *application.App, fileRepo repository.FileRepository, statementRepo repository.StatementRepository, accrualRepo repository.AccrualRepository, ownerRepo repository.OwnerRepository) *ImportService {
 	return &ImportService{
-		app:       app,
-		fileRepo:  fileRepo,
-		ownerRepo: ownerRepo,
+		app:           app,
+		fileRepo:      fileRepo,
+		statementRepo: statementRepo,
+		accrualRepo:   accrualRepo,
+		ownerRepo:     ownerRepo,
 	}
 }
 
@@ -95,6 +100,13 @@ func (s *ImportService) ImportFile(ctx context.Context) (*domain.ImportedFileRaw
 		Source:   selection,
 	}
 
+	// Validate input
+	if err := validation.ValidateImportedFile(file); err != nil {
+		slog.Warn("Imported file validation failed", "error", err)
+		return nil, fmt.Errorf("VALIDATION_ERROR: %w", err)
+	}
+
+	slog.Info("Saving file metadata", "filename", file.Filename)
 	if err := s.fileRepo.CreateFileRaw(ctx, file); err != nil {
 		return nil, fmt.Errorf("failed to save file metadata: %w", err)
 	}
@@ -129,7 +141,10 @@ func (s *ImportService) ImportFile(ctx context.Context) (*domain.ImportedFileRaw
 				cells[fmt.Sprintf("%d", colIndex)] = cell
 			}
 
-			jsonData, _ := json.Marshal(cells)
+			jsonData, err := json.Marshal(cells)
+			if err != nil {
+				slog.Error("failed to marshal row data", "error", err, "row", rowIndex)
+			}
 			rowRaw := &domain.SheetRowRaw{
 				SheetID:  sheet.ID,
 				RowIndex: rowIndex,
@@ -197,7 +212,10 @@ func (s *ImportService) ProcessFile(ctx context.Context, fileID int64) error {
 				cells[fmt.Sprintf("%d", colIndex)] = cell
 			}
 
-			jsonData, _ := json.Marshal(cells)
+			jsonData, err := json.Marshal(cells)
+			if err != nil {
+				slog.Error("failed to marshal row data", "error", err, "row", rowIndex)
+			}
 			rowRaw := &domain.SheetRowRaw{
 				SheetID:  sheet.ID,
 				RowIndex: rowIndex,
@@ -266,7 +284,7 @@ func (s *ImportService) GetImports(ctx context.Context) ([]ImportedFile, error) 
 }
 
 func (s *ImportService) hasAccruals(ctx context.Context, fileID int64) bool {
-	records, err := s.fileRepo.GetAccrualRecords(ctx, fileID)
+	records, err := s.accrualRepo.GetAccrualRecords(ctx, fileID)
 	if err != nil {
 		return false
 	}
@@ -305,7 +323,6 @@ func (s *ImportService) validateSheetStructure(rows []domain.SheetRowRaw) bool {
 	// Relaxed validation: check for "ПІБ" and "До сплати"
 	// "№ кв." is removed because it can vary (e.g. "№кв", "№  кв", "Квартира")
 	requiredHeaders := []string{"ПІБ", "Внески", "Сплачено"}
-	fmt.Println(rows)
 	for _, row := range rows {
 		var cells map[string]string
 		if err := json.Unmarshal([]byte(row.RawCells), &cells); err != nil {
@@ -318,7 +335,6 @@ func (s *ImportService) validateSheetStructure(rows []domain.SheetRowRaw) bool {
 			headerFound := false
 			for _, cellValue := range cells {
 				if strings.Contains(strings.ToLower(cellValue), strings.ToLower(header)) {
-					fmt.Println("i`m in")
 					headerFound = true
 					break
 				}

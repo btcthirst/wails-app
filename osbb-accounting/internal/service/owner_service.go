@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"github.com/btcthirst/osbb-accounting/internal/domain"
 	"github.com/btcthirst/osbb-accounting/internal/repository"
+	"github.com/btcthirst/osbb-accounting/internal/validation"
 )
 
 type OwnerService struct {
@@ -37,6 +39,12 @@ func (s *OwnerService) GetOwners(ctx context.Context) ([]domain.Owner, error) {
 }
 
 func (s *OwnerService) CreateOwner(ctx context.Context, owner domain.Owner) error {
+	// Validate input
+	if err := validation.ValidateOwner(&owner); err != nil {
+		slog.Warn("Owner validation failed", "error", err)
+		return fmt.Errorf("VALIDATION_ERROR: %w", err)
+	}
+
 	slog.Info("Creating owner", "name", owner.FullName)
 	id, err := s.repo.CreateOwner(ctx, &owner)
 	if err != nil {
@@ -54,6 +62,12 @@ func (s *OwnerService) CreateOwner(ctx context.Context, owner domain.Owner) erro
 }
 
 func (s *OwnerService) UpdateOwner(ctx context.Context, owner domain.Owner) error {
+	// Validate input
+	if err := validation.ValidateOwner(&owner); err != nil {
+		slog.Warn("Owner validation failed", "error", err)
+		return fmt.Errorf("VALIDATION_ERROR: %w", err)
+	}
+
 	slog.Info("Updating owner", "id", owner.ID)
 	if err := s.repo.UpdateOwner(ctx, &owner); err != nil {
 		slog.Error("Failed to update owner", "error", err)

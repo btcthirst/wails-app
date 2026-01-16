@@ -3,7 +3,8 @@
         "home": "Головна",
         "settings": "Налаштування",
         "about": "Про програму",
-        "import": "Імпорт"
+        "import": "Імпорт",
+        "owners": "Власники"
     },
     "home": {
         "title": "Головна",
@@ -12,12 +13,55 @@
     "settings": {
         "title": "Налаштування",
         "description": "Тут будуть налаштування застосунку.",
-        "language": "Мова"
+        "language": "Мова",
+        "darkTheme": "Темна тема",
+        "lightTheme": "Світла тема"
     },
     "about": {
         "title": "Про програму",
         "version": "OSBB Accounting v0.0.1",
         "description": "Розроблено за допомогою Wails + Vue 3."
+    },
+    "import": {
+        "title": "Імпорт файлів",
+        "newFile": "Імпортувати новий файл",
+        "selectSheets": "Виберіть місяці для обробки",
+        "process": "Обробити",
+        "cancel": "Скасувати",
+        "processed": "Оброблено",
+        "pending": "Очікує"
+    },
+    "owners": {
+        "title": "Власники",
+        "addOwner": "Додати власника",
+        "editOwner": "Редагувати власника",
+        "searchPlaceholder": "Пошук за ім'ям...",
+        "fullName": "ПІБ",
+        "fullNamePlaceholder": "Прізвище Ім'я По батькові",
+        "phone": "Телефон",
+        "phonePlaceholder": "+380...",
+        "passport": "Паспорт",
+        "passportPlaceholder": "Серія та номер",
+        "additionalData": "Дод. дані",
+        "additionalDataPlaceholder": "Коментарі, замітки...",
+        "accounts": "Рахунки",
+        "validationFailed": "Помилка валідації. Перевірте введені дані",
+        "saveFailed": "Помилка при збереженні",
+        "created": "Власника створено",
+        "updated": "Власника оновлено"
+    },
+    "fileEditor": {
+        "title": "Редагування файлу",
+        "edit": "Редагувати",
+        "save": "Зберегти",
+        "cancel": "Скасувати",
+        "loading": "Завантаження списку листів...",
+        "noData": "Дані не знайдені"
+    },
+    "searchPlaceholder": "Пошук за назвою...",
+    "common": {
+        "save": "Зберегти",
+        "cancel": "Скасувати"
     },
     "app": {
         "name": "OSBB"

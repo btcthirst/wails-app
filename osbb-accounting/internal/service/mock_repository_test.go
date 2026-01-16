@@ -112,3 +112,23 @@ func (m *MockOwnerRepository) DeleteOwnerAccounts(ctx context.Context, ownerID i
 func (m *MockOwnerRepository) DeleteOwner(ctx context.Context, id int64) error {
 	return nil
 }
+
+type MockAccrualRepository struct{}
+
+func (m *MockAccrualRepository) CreateAccrualRecord(ctx context.Context, record *domain.AccrualRecord) error {
+	return nil
+}
+
+func (m *MockAccrualRepository) GetAccrualRecords(ctx context.Context, fileID int64) ([]domain.AccrualRecord, error) {
+	return nil, nil
+}
+
+type MockStatementRepository struct{}
+
+func (m *MockStatementRepository) CreateStatementRecord(ctx context.Context, record *domain.StatementRecord) error {
+	return nil
+}
+
+func (m *MockStatementRepository) GetStatementRecords(ctx context.Context, fileID int64) ([]domain.StatementRecord, error) {
+	return nil, nil
+}

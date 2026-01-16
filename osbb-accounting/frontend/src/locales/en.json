@@ -3,7 +3,8 @@
         "home": "Home",
         "settings": "Settings",
         "about": "About",
-        "import": "Import"
+        "import": "Import",
+        "owners": "Owners"
     },
     "home": {
         "title": "Home",
@@ -12,12 +13,55 @@
     "settings": {
         "title": "Settings",
         "description": "Application settings will be here.",
-        "language": "Language"
+        "language": "Language",
+        "darkTheme": "Dark Theme",
+        "lightTheme": "Light Theme"
     },
     "about": {
         "title": "About",
         "version": "OSBB Accounting v0.0.1",
         "description": "Developed with Wails + Vue 3."
+    },
+    "searchPlaceholder": "Search by name...",
+    "common": {
+        "save": "Save",
+        "cancel": "Cancel"
+    },
+    "import": {
+        "title": "Import files",
+        "newFile": "Import new file",
+        "selectSheets": "Select sheets",
+        "process": "Process",
+        "cancel": "Cancel",
+        "processed": "Processed",
+        "pending": "Pending"
+    },
+    "owners": {
+        "title": "Owners",
+        "addOwner": "Add Owner",
+        "editOwner": "Edit Owner",
+        "searchPlaceholder": "Search by name...",
+        "fullName": "Full Name",
+        "fullNamePlaceholder": "Last Name First Name Middle Name",
+        "phone": "Phone",
+        "phonePlaceholder": "+380...",
+        "passport": "Passport",
+        "passportPlaceholder": "Series and Number",
+        "additionalData": "Additional Data",
+        "additionalDataPlaceholder": "Comments, notes...",
+        "accounts": "Accounts",
+        "validationFailed": "Validation error. Please check the input data",
+        "saveFailed": "Error while saving",
+        "created": "Owner created",
+        "updated": "Owner updated"
+    },
+    "fileEditor": {
+        "title": "File editor",
+        "edit": "Edit",
+        "save": "Save",
+        "cancel": "Cancel",
+        "loading": "Loading list of sheets...",
+        "noData": "No data found"
     },
     "app": {
         "name": "OSBB"

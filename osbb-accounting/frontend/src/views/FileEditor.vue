@@ -2,16 +2,16 @@
   <div class="editor-container">
     <n-page-header @back="goBack" class="header">
       <template #title>
-        <span class="header-title">Редагування: {{ fileName }}</span>
+        <span class="header-title"> {{ t('fileEditor.title') }}: {{ fileName }}</span>
       </template>
       <template #extra>
         <n-button type="primary" :loading="saving" :disabled="!isDirty" @click="saveChanges">
-          Зберегти зміни
+          {{ t('fileEditor.save') }}
         </n-button>
       </template>
     </n-page-header>
 
-    <n-card :bordered="false" class="editor-card" content-style="display: flex; flex-direction: column; height: 100%; padding: 0;">
+    <n-card :bordered="false" class="glass-card editor-card" content-style="display: flex; flex-direction: column; height: 100%; padding: 0;">
       <n-tabs 
         v-if="sheets.length > 0" 
         type="card" 
@@ -40,10 +40,10 @@
       </n-tabs>
       <div v-else-if="loading" class="loading-state">
         <n-spin size="large" />
-        <p>Завантаження списку листів...</p>
+        <p>{{ t('fileEditor.loading') }}</p>
       </div>
       <div v-else class="empty-state">
-        <n-empty description="Дані не знайдені" />
+        <n-empty :description="$t('fileEditor.noData')" />
       </div>
     </n-card>
   </div>
@@ -62,7 +62,9 @@ import {
   GetFileSheets, GetSheetRows, UpdateRow, GetImports 
 } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/importservice';
 import { FileRow } from '../../bindings/github.com/btcthirst/osbb-accounting/internal/service/models';
+import { useI18n } from 'vue-i18n';
 
+const {t} = useI18n();
 interface SheetDTO {
   name: string;
   valid: boolean;
@@ -283,9 +285,6 @@ onMounted(() => {
 
 .editor-card {
   height: 100%;
-  background: rgba(30, 41, 59, 0.7);
-  backdrop-filter: blur(10px);
-  border-radius: 1rem;
   overflow: hidden;
 }
 
